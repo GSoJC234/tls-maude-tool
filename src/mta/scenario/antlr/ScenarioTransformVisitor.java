@@ -514,6 +514,15 @@ public class ScenarioTransformVisitor extends ScenarioBaseVisitor<String> {
     }
 
     @Override
+    public String visitPadding_pattern_constant(ScenarioParser.Padding_pattern_constantContext ctx) {
+        return switch (ctx.getText()) {
+            case "zero" -> PaddingPattern.title() + ".ZERO";
+            case "non-zero" -> PaddingPattern.title() + ".NON_ZERO";
+            default -> throw new IllegalArgumentException("Unknown padding pattern: " + ctx.getText());
+        };
+    }
+
+    @Override
     public String visitCertificate_type_constant(ScenarioParser.Certificate_type_constantContext ctx) {
         switch (ctx.getText()){
             case "rsa-sign": return CertificateType.title() + "." + CertificateType.RSA_SIGN.name();

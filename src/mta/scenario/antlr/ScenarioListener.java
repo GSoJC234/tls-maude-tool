@@ -170,6 +170,16 @@ public interface ScenarioListener extends ParseTreeListener {
 	 */
 	void exitMaude_constant(ScenarioParser.Maude_constantContext ctx);
 	/**
+	 * Enter a parse tree produced by {@link ScenarioParser#padding_pattern_constant}.
+	 * @param ctx the parse tree
+	 */
+	void enterPadding_pattern_constant(ScenarioParser.Padding_pattern_constantContext ctx);
+	/**
+	 * Exit a parse tree produced by {@link ScenarioParser#padding_pattern_constant}.
+	 * @param ctx the parse tree
+	 */
+	void exitPadding_pattern_constant(ScenarioParser.Padding_pattern_constantContext ctx);
+	/**
 	 * Enter a parse tree produced by {@link ScenarioParser#alert_constant}.
 	 * @param ctx the parse tree
 	 */

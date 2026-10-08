@@ -109,6 +109,12 @@ public interface ScenarioVisitor<T> extends ParseTreeVisitor<T> {
 	 */
 	T visitMaude_constant(ScenarioParser.Maude_constantContext ctx);
 	/**
+	 * Visit a parse tree produced by {@link ScenarioParser#padding_pattern_constant}.
+	 * @param ctx the parse tree
+	 * @return the visitor result
+	 */
+	T visitPadding_pattern_constant(ScenarioParser.Padding_pattern_constantContext ctx);
+	/**
 	 * Visit a parse tree produced by {@link ScenarioParser#alert_constant}.
 	 * @param ctx the parse tree
 	 * @return the visitor result

@@ -35,6 +35,7 @@ public interface Protocol {
     Variable constant(CertificateType... certificateType);
     Variable constant(OidFilterSpec... filters);
     Variable constant(OcspResponseSpec... responses);
+    Variable constant(PaddingPattern pattern);
     /** Generates a random SessionID payload of the requested byte length. */
     Variable sessionId(int size);
     /** Generates a random SessionID payload using 32 bytes as the size-category baseline. */
@@ -124,6 +125,8 @@ public interface Protocol {
     void addPostHandshakeAuthExtension(String alias, Variable extension_len, Variable handshake_message);
     void addRenegotiationInfoExtension(String alias, Variable extension_len, Variable handshake_message);
     void addCKSExtension(String alias, Variable extension_len, Variable handshake_message);
+    void addPaddingExtension(String alias, Variable padding_length, Variable padding_pattern,
+                             Variable handshake_message);
 
 
     Variable buildEmptyKeyShareEntryList();

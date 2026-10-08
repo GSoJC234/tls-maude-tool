@@ -211,6 +211,18 @@ public class ScenarioBaseListener implements ScenarioListener {
 	 *
 	 * <p>The default implementation does nothing.</p>
 	 */
+	@Override public void enterPadding_pattern_constant(ScenarioParser.Padding_pattern_constantContext ctx) { }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 */
+	@Override public void exitPadding_pattern_constant(ScenarioParser.Padding_pattern_constantContext ctx) { }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 */
 	@Override public void enterAlert_constant(ScenarioParser.Alert_constantContext ctx) { }
 	/**
 	 * {@inheritDoc}

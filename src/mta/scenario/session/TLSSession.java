@@ -605,6 +605,14 @@ public class TLSSession implements Protocol {
     }
 
     @Override
+    public Variable constant(mta.maude.constant.PaddingPattern pattern) {
+        if (pattern == null) {
+            throw new IllegalArgumentException("Padding pattern must not be null");
+        }
+        return new ConstantVariable<>(List.of(pattern));
+    }
+
+    @Override
     public Variable getContentType(Variable msg){
         MessageVariable messageVariable = (MessageVariable) msg;
         List<ProtocolMessageType> container = new ArrayList<>();
@@ -1734,6 +1742,28 @@ public class TLSSession implements Protocol {
     public void setUpPSK(String alias, Variable psk) {
         SetUpPSKAction action = new SetUpPSKAction(alias);
         action.setPSK((List<PskSet>) psk.getValue());
+        trace.addTlsAction(action);
+    }
+
+    @Override
+    public void addPaddingExtension(String alias, Variable padding_length, Variable padding_pattern,
+                                    Variable handshake_message) {
+        List<?> lengths = padding_length == null ? null : padding_length.getValue();
+        if (lengths == null || lengths.size() != 1 || !(lengths.get(0) instanceof Integer)) {
+            throw new IllegalArgumentException("Padding extension requires exactly one length value");
+        }
+        int length = (Integer) lengths.get(0);
+        List<?> patterns = padding_pattern == null ? null : padding_pattern.getValue();
+        if (patterns == null || patterns.size() != 1) {
+            throw new IllegalArgumentException("Padding extension requires exactly one padding pattern");
+        }
+        Object patternValue = patterns.get(0);
+        if (!(patternValue instanceof mta.maude.constant.PaddingPattern)) {
+            throw new IllegalArgumentException("Unsupported padding pattern: " + patternValue);
+        }
+        AddPaddingExtensionAction action = new AddPaddingExtensionAction(
+                alias, (List<ProtocolMessage>) handshake_message.getValue());
+        action.setPaddingBytes(((mta.maude.constant.PaddingPattern) patternValue).toBytes(length));
         trace.addTlsAction(action);
     }
 
