@@ -46,6 +46,7 @@ nonce:
     | realNonce='nonce' '(' '@@TID@@' ',' NAT ')'
     | noNonce='noNonce'
     | hrrNonce='hrrNonce'
+    | zeroNonce=ZERO_NONCE
     ;
 
 expr: functionCall;
@@ -248,3 +249,4 @@ UNKNOWN_VERSION: 'UNKNOWN';
 SESSION_ID_SIZE: 'sessionIdSize';
 SESSION_ID: 'sessionId';
 BUILD_CLIENT_HELLO_OLD: 'buildClientHello_old';
+ZERO_NONCE: 'zeroNonce';

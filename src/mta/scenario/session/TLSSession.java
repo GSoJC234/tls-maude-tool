@@ -307,7 +307,9 @@ public class TLSSession implements Protocol {
     @Override
     public Variable generateRandom(Random random) {
         List<byte[]> container = new ArrayList<>();
-        if(random == Random.EMPTY){
+        if (random == Random.ZERO_NONCE) {
+            container.add(new byte[32]);
+        } else if(random == Random.EMPTY){
             container.add(new byte[]{});
         } else if(random == Random.HRR_NONCE){
             container.add(ServerHelloMessage.getHelloRetryRequestRandom());

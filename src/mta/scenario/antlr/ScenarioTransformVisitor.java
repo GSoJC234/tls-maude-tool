@@ -170,6 +170,8 @@ public class ScenarioTransformVisitor extends ScenarioBaseVisitor<String> {
             return Random.title() + "." + Random.EMPTY.name();
         } else if (ctx.hrrNonce != null){
             return Random.title() + "." + Random.HRR_NONCE.name();
+        } else if (ctx.zeroNonce != null){
+            return Random.title() + "." + Random.ZERO_NONCE.name();
         } else {
             return "";
         }
