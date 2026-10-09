@@ -326,6 +326,48 @@ public class TLSSession implements Protocol {
     }
 
     @Override
+    public Variable generatePreMasterSecret(Variable protocolVersion, Random nonce) {
+        if (protocolVersion == null || protocolVersion.getValue() == null
+                || protocolVersion.getValue().isEmpty()
+                || !(protocolVersion.getValue().get(0) instanceof ProtocolVersion version)) {
+            throw new IllegalArgumentException("A negotiated TLS protocol version is required");
+        }
+
+        List<byte[]> container = new ArrayList<>();
+        container.add(materializePreMasterSecret(version, nonce));
+        return new ConstantVariable<>(container);
+    }
+
+    static byte[] materializePreMasterSecret(ProtocolVersion version, Random nonce) {
+        if (version == null || nonce == null) {
+            throw new IllegalArgumentException("Protocol version and nonce mode are required");
+        }
+        byte[] preMasterSecret = new byte[48];
+        if (nonce == Random.ZERO_NONCE) {
+            // This scenario explicitly models a raw all-zero PMS, including its version bytes.
+        } else if (nonce == Random.NONCE) {
+            byte[] versionBytes = version.getValue();
+            if (versionBytes.length != 2) {
+                throw new IllegalArgumentException("TLS protocol version must be two bytes");
+            }
+            System.arraycopy(versionBytes, 0, preMasterSecret, 0, versionBytes.length);
+            byte[] randomPart = new byte[preMasterSecret.length - versionBytes.length];
+            SecureRandom randomGenerator;
+            try {
+                randomGenerator = SecureRandom.getInstanceStrong();
+            } catch (NoSuchAlgorithmException e) {
+                randomGenerator = new SecureRandom();
+            }
+            randomGenerator.nextBytes(randomPart);
+            System.arraycopy(randomPart, 0, preMasterSecret, versionBytes.length, randomPart.length);
+        } else {
+            throw new IllegalArgumentException(
+                    "Premaster-secret generation supports only nonce and zeroNonce");
+        }
+        return preMasterSecret;
+    }
+
+    @Override
     public Variable earlyDataPayload() {
         List<byte[]> container = new ArrayList<>();
         container.add(new byte[] {(byte) 0x00});
@@ -1296,6 +1338,21 @@ public class TLSSession implements Protocol {
         BuildEncryptedExtensionAction action = new BuildEncryptedExtensionAction(alias, container);
 
         trace.addTlsAction(action);
+        return new ProtocolMessageVariable(container);
+    }
+
+    @Override
+    public Variable buildClientKeyExchange(String alias, Variable handshake_type,
+                                           Variable public_key, Variable pre_master_secret) {
+        List<ProtocolMessage> container = new ArrayList<>();
+
+        BuildRSAClientKeyExchangeAction action =
+                new BuildRSAClientKeyExchangeAction(alias, container);
+        action.setHandshakeTypeContainer((List<HandshakeMessageType>) handshake_type.getValue());
+        action.setPublicKeyContainer((List<PublicKeyContent>) public_key.getValue());
+        action.setPreMasterSecretContainer((List<byte[]>) pre_master_secret.getValue());
+        trace.addTlsAction(action);
+
         return new ProtocolMessageVariable(container);
     }
 

@@ -312,6 +312,8 @@ SESSION_ID_SIZE=311
 SESSION_ID=312
 BUILD_CLIENT_HELLO_OLD=313
 ZERO_NONCE=314
+GENERATE_PRE_MASTER_SECRET=315
+BUILD_CLIENT_KEY_EXCHANGE=316
 ':='=1
 'v'=2
 '['=3
@@ -622,3 +624,5 @@ ZERO_NONCE=314
 'sessionId'=312
 'buildClientHello_old'=313
 'zeroNonce'=314
+'generatePreMasterSecret'=315
+'buildClientKeyExchange'=316

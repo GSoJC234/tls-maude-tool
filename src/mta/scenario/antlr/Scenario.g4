@@ -66,6 +66,7 @@ function_name:
     | 'echoApplicationData' | BUILD_EARLY_DATA
     | 'buildCertificate' | 'buildCertificateVerify' | 'buildCertificateRequest' | 'buildChangeCipherSpec' | 'buildFinished' | 'buildAlert' | 'buildNewSessionTicket' | 'buildServerHelloDone'
     | 'buildRecord' | 'genCertificatePrivateKey' | 'getCertificate' | 'changeCertificate' | 'reEncryptRSAClientKeyExchange'
+    | BUILD_CLIENT_KEY_EXCHANGE | GENERATE_PRE_MASTER_SECRET
     | 'buildInvalidPaddingRSAClientKeyExchange' | 'changeVerifyData' | 'encrypt' | 'decrypt' | 'generateRandom' | 'close'
     | 'generateTicket' | 'generatePSK' | 'setUpPSK' | SET_TICKET_AGE_MILLIS | 'generateEmptyCertificate' | 'generateVerifyData'
     | 'addRenegotiationInfoExtension' | 'addCKSExtension' | BUILD_APPLICATION_DATA | ADD_OID_FILTERS_EXTENSION
@@ -250,3 +251,5 @@ SESSION_ID_SIZE: 'sessionIdSize';
 SESSION_ID: 'sessionId';
 BUILD_CLIENT_HELLO_OLD: 'buildClientHello_old';
 ZERO_NONCE: 'zeroNonce';
+GENERATE_PRE_MASTER_SECRET: 'generatePreMasterSecret';
+BUILD_CLIENT_KEY_EXCHANGE: 'buildClientKeyExchange';

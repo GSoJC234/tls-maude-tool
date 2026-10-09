@@ -46,6 +46,8 @@ public interface Protocol {
     Variable getCertificate(String path);
     Variable genCertificatePrivateKey(String privateKeyPath);
     Variable generateRandom(Random random);
+    /** Generates a 48-byte TLS RSA premaster secret; ZERO_NONCE requests 48 zero bytes. */
+    Variable generatePreMasterSecret(Variable protocolVersion, Random nonce);
     Variable earlyDataPayload();
     Variable generateTicket(Variable ticketSize, Variable nonce);
     Variable generatePSK(String alias, Variable ticket);
@@ -87,6 +89,8 @@ public interface Protocol {
     Variable buildECDHEServerKeyExchange(String alias, Variable handshake_type, Variable curve_type, Variable named_curve, Variable ec_private, Variable signature_key);
     Variable buildServerHelloDone(String alias, Variable handshake_type);
     Variable buildECDHClientKeyExchange(String alias, Variable handshake_type, Variable ec_private);
+    Variable buildClientKeyExchange(String alias, Variable handshake_type, Variable public_key,
+                                    Variable pre_master_secret);
 
 
     Variable buildCertificate(String alias, Variable handshake_type, Variable certificate_len, Variable certificate);
