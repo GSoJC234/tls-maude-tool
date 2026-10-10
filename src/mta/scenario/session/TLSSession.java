@@ -60,6 +60,7 @@ import java.math.BigInteger;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import org.apache.logging.log4j.LogManager;
@@ -473,6 +474,34 @@ public class TLSSession implements Protocol {
     @Override
     public Variable constant(boolean value) {
         return new ConstantVariable<>(List.of(value));
+    }
+
+    @Override
+    public Variable bytes(int... values) {
+        if (values == null || values.length > 0xFFFF) {
+            throw new IllegalArgumentException("Byte sequence length must be between 0 and 65535");
+        }
+        byte[] result = new byte[values.length];
+        for (int i = 0; i < values.length; i++) {
+            if (values[i] < 0 || values[i] > 0xFF) {
+                throw new IllegalArgumentException("Byte value must be between 0 and 255: " + values[i]);
+            }
+            result[i] = (byte) values[i];
+        }
+        return new ConstantVariable<>(List.of(result));
+    }
+
+    @Override
+    public Variable repeatByte(int value, int count) {
+        if (value < 0 || value > 0xFF) {
+            throw new IllegalArgumentException("Byte value must be between 0 and 255: " + value);
+        }
+        if (count < 0 || count > 0xFFFF) {
+            throw new IllegalArgumentException("Repeated byte count must be between 0 and 65535");
+        }
+        byte[] result = new byte[count];
+        Arrays.fill(result, (byte) value);
+        return new ConstantVariable<>(List.of(result));
     }
 
     @Override
@@ -1450,6 +1479,19 @@ public class TLSSession implements Protocol {
     }
 
     @Override
+    public Variable buildHeartbeat(String alias, Variable heartbeatType, Variable declaredPayloadLength,
+                                   Variable payload, Variable padding) {
+        List<ProtocolMessage> container = new ArrayList<>();
+        BuildHeartbeatAction action = new BuildHeartbeatAction(alias, container);
+        action.setHeartbeatMessageType((List<Integer>) heartbeatType.getValue());
+        action.setDeclaredPayloadLength((List<Integer>) declaredPayloadLength.getValue());
+        action.setPayload((List<byte[]>) payload.getValue());
+        action.setPadding((List<byte[]>) padding.getValue());
+        trace.addTlsAction(action);
+        return new ProtocolMessageVariable(container);
+    }
+
+    @Override
     public Variable buildApplicationData(String alias, Variable payload) {
         List<ProtocolMessage> container = new ArrayList<>();
         BuildApplicationDataAction action = new BuildApplicationDataAction(alias, container);
@@ -1823,6 +1865,15 @@ public class TLSSession implements Protocol {
         AddPaddingExtensionAction action = new AddPaddingExtensionAction(
                 alias, (List<ProtocolMessage>) handshake_message.getValue());
         action.setPaddingBytes(((mta.maude.constant.PaddingPattern) patternValue).toBytes(length));
+        trace.addTlsAction(action);
+    }
+
+    @Override
+    public void addHeartbeatExtension(String alias, Variable heartbeatMode,
+                                      Variable handshakeMessage) {
+        AddHeartbeatExtensionAction action = new AddHeartbeatExtensionAction(
+                alias, (List<ProtocolMessage>) handshakeMessage.getValue());
+        action.setHeartbeatMode((List<Integer>) heartbeatMode.getValue());
         trace.addTlsAction(action);
     }
 

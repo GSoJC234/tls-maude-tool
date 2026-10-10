@@ -61,13 +61,13 @@ function_name:
     | 'getRSAPreMasterSecret' | 'calculateMasterSecret' | 'buildEmptyKeyShareEntryList' | 'addKeyShareEntry' | 'addKeyShareExtension' | 'addHRRKeyShareExtension'
     | 'addSupportedVersionExtension' | 'addSignatureAlgorithmExtension' | 'addSignatureAlgorithmCertExtension' | 'addSupportedGroupExtension' | 'addPSKExchangeModeExtension' | 'addCHPreSharedKeyExtension' | 'setCHPreSharedKeyBinder' | 'addSHPreSharedKeyExtension'
     | 'addExtensionLen' | 'addHandshakeLen' | 'addSupportedSignatureAlgorithmExtension' | 'addNamedCurvesExtension' | 'addPostHandshakeAuthExtension' | 'addEarlyDataExtension'
-    | 'addPaddingExtension'
+    | 'addPaddingExtension' | ADD_HEARTBEAT_EXTENSION
     | 'updateContext' | 'send' | 'recv' | 'buildClientHello' | BUILD_CLIENT_HELLO_OLD | 'buildServerHello' | 'buildEncryptedExtension' | 'buildECDHEServerKeyExchange' | 'buildECDHClientKeyExchange'
     | 'echoApplicationData' | BUILD_EARLY_DATA
-    | 'buildCertificate' | 'buildCertificateVerify' | 'buildCertificateRequest' | 'buildChangeCipherSpec' | 'buildFinished' | 'buildAlert' | 'buildNewSessionTicket' | 'buildServerHelloDone'
+    | 'buildCertificate' | 'buildCertificateVerify' | 'buildCertificateRequest' | 'buildChangeCipherSpec' | BUILD_HEARTBEAT | 'buildFinished' | 'buildAlert' | 'buildNewSessionTicket' | 'buildServerHelloDone'
     | 'buildRecord' | 'genCertificatePrivateKey' | 'getCertificate' | 'changeCertificate' | 'reEncryptRSAClientKeyExchange'
     | BUILD_CLIENT_KEY_EXCHANGE | GENERATE_PRE_MASTER_SECRET
-    | 'buildInvalidPaddingRSAClientKeyExchange' | 'changeVerifyData' | 'encrypt' | 'decrypt' | 'generateRandom' | 'close'
+    | 'buildInvalidPaddingRSAClientKeyExchange' | 'changeVerifyData' | 'encrypt' | 'decrypt' | 'generateRandom' | BYTES | REPEAT_BYTE | 'close'
     | 'generateTicket' | 'generatePSK' | 'setUpPSK' | SET_TICKET_AGE_MILLIS | 'generateEmptyCertificate' | 'generateVerifyData'
     | 'addRenegotiationInfoExtension' | 'addCKSExtension' | BUILD_APPLICATION_DATA | ADD_OID_FILTERS_EXTENSION
     ;
@@ -110,7 +110,7 @@ alert_description:
     ;
 
 protocol_type_constant:
-    'handshake' | 'alert' | 'change-cipher-spec' | 'application-data'
+    'handshake' | 'alert' | 'change-cipher-spec' | 'application-data' | HEARTBEAT_CONTENT_TYPE
     ;
 
 protocol_version_constant:
@@ -253,3 +253,8 @@ BUILD_CLIENT_HELLO_OLD: 'buildClientHello_old';
 ZERO_NONCE: 'zeroNonce';
 GENERATE_PRE_MASTER_SECRET: 'generatePreMasterSecret';
 BUILD_CLIENT_KEY_EXCHANGE: 'buildClientKeyExchange';
+ADD_HEARTBEAT_EXTENSION: 'addHeartbeatExtension';
+BUILD_HEARTBEAT: 'buildHeartbeat';
+BYTES: 'bytes';
+REPEAT_BYTE: 'repeatByte';
+HEARTBEAT_CONTENT_TYPE: 'heartbeat';

@@ -290,6 +290,7 @@ public class ScenarioTransformVisitor extends ScenarioBaseVisitor<String> {
             case "alert": return ProtocolMessageType.title() + "." + ProtocolMessageType.ALERT.name();
             case "change-cipher-spec": return ProtocolMessageType.title() + "." + ProtocolMessageType.CHANGE_CIPHER_SPEC.name();
             case "application-data": return ProtocolMessageType.title() + "." + ProtocolMessageType.APPLICATAION_DATA.name();
+            case "heartbeat": return ProtocolMessageType.title() + "." + ProtocolMessageType.HEARTBEAT.name();
             default : return "";
         }
     }

@@ -36,6 +36,10 @@ public interface Protocol {
     Variable constant(OidFilterSpec... filters);
     Variable constant(OcspResponseSpec... responses);
     Variable constant(PaddingPattern pattern);
+    /** Supplies an exact byte sequence without depending on TLS-Attacker defaults. */
+    Variable bytes(int... values);
+    /** Supplies a repeated byte, including zero-length payloads and padding. */
+    Variable repeatByte(int value, int count);
     /** Generates a random SessionID payload of the requested byte length. */
     Variable sessionId(int size);
     /** Generates a random SessionID payload using 32 bytes as the size-category baseline. */
@@ -107,6 +111,9 @@ public interface Protocol {
     Variable buildChangeCipherSpec(String alias);
     Variable buildChangeCipherSpec(String alias, boolean ccsProtocolTypeValid);
     Variable buildChangeCipherSpec(String alias, Variable ccsProtocolTypeValid);
+    /** Keeps the declared heartbeat payload length independent of the actual payload bytes. */
+    Variable buildHeartbeat(String alias, Variable heartbeatType, Variable declaredPayloadLength,
+                            Variable payload, Variable padding);
     Variable buildApplicationData(String alias, Variable payload);
     Variable buildEarlyData(String alias, Variable payload);
     Variable buildFinished(String alias, Variable handshake_type);
@@ -131,6 +138,7 @@ public interface Protocol {
     void addCKSExtension(String alias, Variable extension_len, Variable handshake_message);
     void addPaddingExtension(String alias, Variable padding_length, Variable padding_pattern,
                              Variable handshake_message);
+    void addHeartbeatExtension(String alias, Variable heartbeatMode, Variable handshakeMessage);
 
 
     Variable buildEmptyKeyShareEntryList();

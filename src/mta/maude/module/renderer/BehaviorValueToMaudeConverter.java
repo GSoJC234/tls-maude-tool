@@ -81,7 +81,8 @@ final class BehaviorValueToMaudeConverter {
             "handshake", "handshake",
             "change_cipher_spec", "change-cipher-spec",
             "alert", "alert",
-            "application_data", "application-data");
+            "application_data", "application-data",
+            "heartbeat", "heartbeat");
     private static final Map<String, String> HANDSHAKE_TYPE_TO_MAUDE = buildHandshakeTypes();
     private static final Map<String, String> TLS_MESSAGE_TYPE_TO_MAUDE = buildTlsMessageTypes();
     private static final Map<String, String> MESSAGE_SIZE_TO_MAUDE = Map.of(
@@ -423,7 +424,8 @@ final class BehaviorValueToMaudeConverter {
         String token = atomText(fieldName, value);
         String maude = CONTENT_TYPE_TO_MAUDE.get(normalizeKey(token));
         if (maude == null) {
-            throw behaviorViolation(fieldName, token, "expected handshake, change_cipher_spec, alert, or application_data");
+            throw behaviorViolation(fieldName, token,
+                    "expected handshake, change_cipher_spec, alert, application_data, or heartbeat");
         }
         return atom(maude);
     }
@@ -808,6 +810,7 @@ final class BehaviorValueToMaudeConverter {
         putMessageType(types, "change_cipher_spec", "change-cipher-spec", "changeCipherSpec");
         putMessageType(types, "alert", "alert");
         putMessageType(types, "application_data", "application-data", "applicationData");
+        putMessageType(types, "heartbeat", "heartbeat");
         putMessageType(types, "client_hello", "client-hello", "clientHello");
         putMessageType(types, "server_hello", "server-hello", "serverHello");
         putMessageType(types, "encrypted_extension", "encrypted-extension",
