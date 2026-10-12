@@ -32,9 +32,12 @@ import de.rub.nds.tlsattacker.core.workflow.action.*;
 import de.rub.nds.tlsattacker.core.workflow.action.custom.*;
 import de.rub.nds.tlsattacker.core.workflow.action.custom.extension.*;
 import de.rub.nds.tlsattacker.core.workflow.observation.ExecutionEventWorkflowExecutor;
+import de.rub.nds.protocol.crypto.ec.Point;
 import de.rub.nds.x509attacker.config.X509CertificateConfig;
 import de.rub.nds.x509attacker.constants.X509NamedCurve;
+import de.rub.nds.x509attacker.constants.X509PublicKeyType;
 import de.rub.nds.x509attacker.context.X509Context;
+import de.rub.nds.x509attacker.signatureengine.keyparsers.PemUtil;
 import de.rub.nds.x509attacker.x509.model.X509Certificate;
 import de.rub.nds.x509attacker.x509.model.publickey.PublicKeyContent;
 import de.rub.nds.x509attacker.x509.model.publickey.X509EcdhEcdsaPublicKey;
@@ -60,9 +63,12 @@ import java.io.FileReader;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.math.BigInteger;
+import java.security.PrivateKey;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.security.Signature;
 import java.security.cert.CertificateFactory;
+import java.security.interfaces.ECPublicKey;
 import java.security.interfaces.RSAPublicKey;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -84,7 +90,7 @@ public class TLSSession implements Protocol {
     private Config config = null;
     private WorkflowExecutor executor = null;
     private State state = null;
-    private final X509CertificateConfig mitmServerRsaConfig;
+    private final X509CertificateConfig mitmServerCertificateConfig;
     private boolean reifyServerCertificateClientHello = false;
     private final String ocspResponseFixtureDirectory;
 
@@ -101,8 +107,8 @@ public class TLSSession implements Protocol {
         ProviderUtil.addBouncyCastleProvider();
         config = Config.createConfig(new File(configPath));
         applyTargetExecutionMetadata(config, targetExecutionMetadata);
-        mitmServerRsaConfig = mitmRuntimeConfig == null
-                ? null : loadMitmServerRsaConfig(mitmRuntimeConfig);
+        mitmServerCertificateConfig = mitmRuntimeConfig == null
+                ? null : loadMitmServerCertificateConfig(mitmRuntimeConfig);
         ocspResponseFixtureDirectory = targetExecutionMetadata == null
                 ? "" : targetExecutionMetadata.ocspResponseFixtureDirectory();
         reifyServerCertificateClientHello =
@@ -118,11 +124,11 @@ public class TLSSession implements Protocol {
         executor = new ExecutionEventWorkflowExecutor(state);
     }
 
-    private static X509CertificateConfig loadMitmServerRsaConfig(MitmRuntimeConfig runtimeConfig) {
+    private static X509CertificateConfig loadMitmServerCertificateConfig(MitmRuntimeConfig runtimeConfig) {
         Path certificatePath = Path.of(runtimeConfig.certificatePath());
         Path privateKeyPath = Path.of(runtimeConfig.privateKeyPath());
         if (!Files.isRegularFile(certificatePath) || !Files.isRegularFile(privateKeyPath)) {
-            throw new IllegalArgumentException("MITM certificate and RSA private key files must exist");
+            throw new IllegalArgumentException("MITM certificate and private key files must exist");
         }
 
         Config identityConfig = Config.createConfig();
@@ -136,25 +142,49 @@ public class TLSSession implements Protocol {
             java.security.cert.X509Certificate certificate =
                     (java.security.cert.X509Certificate) CertificateFactory.getInstance("X.509")
                     .generateCertificate(certificateFile);
-            if (!(certificate.getPublicKey() instanceof RSAPublicKey rsaPublicKey)) {
-                throw new IllegalArgumentException("MITM certificate must contain an RSA public key");
+            if (certificate.getPublicKey() instanceof RSAPublicKey rsaPublicKey) {
+                BigInteger modulus = rsaPublicKey.getModulus();
+                BigInteger privateExponent = leafConfig.getRsaPrivateKey();
+                if (!modulus.equals(leafConfig.getRsaModulus())
+                        || privateExponent == null
+                        || !BigInteger.valueOf(42).equals(BigInteger.valueOf(42)
+                                .modPow(rsaPublicKey.getPublicExponent(), modulus)
+                                .modPow(privateExponent, modulus))) {
+                    throw new IllegalArgumentException("MITM RSA certificate and private key do not match");
+                }
+                leafConfig.setRsaPublicKey(rsaPublicKey.getPublicExponent());
+            } else if (certificate.getPublicKey() instanceof ECPublicKey ecPublicKey) {
+                if (!matchesEcPrivateKey(privateKeyPath, ecPublicKey)) {
+                    throw new IllegalArgumentException("MITM EC certificate and private key do not match");
+                }
+                leafConfig.setPublicKeyType(X509PublicKeyType.ECDH_ECDSA);
+                leafConfig.setEcPublicKey(Point.createPoint(
+                        ecPublicKey.getW().getAffineX(), ecPublicKey.getW().getAffineY(),
+                        leafConfig.getDefaultSubjectNamedCurve().getParameters()));
+            } else {
+                throw new IllegalArgumentException("MITM certificate must contain an RSA or EC public key");
             }
-            BigInteger modulus = rsaPublicKey.getModulus();
-            BigInteger privateExponent = leafConfig.getRsaPrivateKey();
-            if (!modulus.equals(leafConfig.getRsaModulus())
-                    || privateExponent == null
-                    || !BigInteger.valueOf(42).equals(BigInteger.valueOf(42)
-                            .modPow(rsaPublicKey.getPublicExponent(), modulus)
-                            .modPow(privateExponent, modulus))) {
-                throw new IllegalArgumentException("MITM RSA certificate and private key do not match");
-            }
-            leafConfig.setRsaPublicKey(rsaPublicKey.getPublicExponent());
             return leafConfig;
         } catch (IllegalArgumentException exception) {
             throw exception;
         } catch (Exception exception) {
-            throw new IllegalArgumentException("Cannot load MITM RSA certificate", exception);
+            throw new IllegalArgumentException("Cannot load MITM certificate", exception);
         }
+    }
+
+    private static boolean matchesEcPrivateKey(Path privateKeyPath, ECPublicKey publicKey) throws Exception {
+        PrivateKey privateKey = PemUtil.readPrivateKey(privateKeyPath.toFile());
+        if (!(privateKey instanceof java.security.interfaces.ECPrivateKey)) {
+            return false;
+        }
+        byte[] challenge = new byte[] {1, 2, 3, 4};
+        Signature signature = Signature.getInstance("SHA256withECDSA");
+        signature.initSign(privateKey);
+        signature.update(challenge);
+        byte[] proof = signature.sign();
+        signature.initVerify(publicKey);
+        signature.update(challenge);
+        return signature.verify(proof);
     }
 
     private void applyTargetExecutionMetadata(Config config, TargetExecutionMetadata metadata) {
@@ -196,8 +226,8 @@ public class TLSSession implements Protocol {
     @Override
     public void accept(String alias, String ip, int port){
         AcceptAction action = new AcceptAction(alias);
-        if (mitmServerRsaConfig != null) {
-            action.setServerX509CertificateConfig(mitmServerRsaConfig);
+        if (mitmServerCertificateConfig != null) {
+            action.setServerX509CertificateConfig(mitmServerCertificateConfig);
         }
         action.setIp(ip);
         action.setPort(port);
