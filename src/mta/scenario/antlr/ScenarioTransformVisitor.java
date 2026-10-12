@@ -39,14 +39,20 @@ public class ScenarioTransformVisitor extends ScenarioBaseVisitor<String> {
         }
         final String name = ctx.function_name().getText();
         if ("accept".equals(name) || "connect".equals(name)) {
-            return buildSessionCall(name, visit(ctx.argumentList()), nodeList.get(0).getIp(), nodeList.get(0).getPort());
+            Node node = nodeList.get(0);
+            if ("mitm".equalsIgnoreCase(node.getMode()) && "connect".equals(name)) {
+                return buildSessionCall(name, visit(ctx.argumentList()),
+                        node.getConnectionIp(), node.getConnectionPort());
+            }
+            return buildSessionCall(name, visit(ctx.argumentList()), node.getIp(), node.getPort());
         } else {
             return visit(ctx);
         }
     }
 
     private String buildSessionCall(String funcName, String args, String ip, int port) {
-        return String.format("session.%s(%s, \"%s\", %d)", funcName, args, ip, port);
+        return String.format("session.%s(%s, %s, %d)",
+                funcName, args, javaStringLiteral(ip), port);
     }
 
     @Override
@@ -569,11 +575,11 @@ public class ScenarioTransformVisitor extends ScenarioBaseVisitor<String> {
     @Override
     public String visitOther_constant(ScenarioParser.Other_constantContext ctx) {
         if(ctx.getText().equals("prvkey-path")){
-            return "\"" + nodeList.get(0).getPrivateKeyPath() + "\"";
+            return javaStringLiteral(String.valueOf(nodeList.get(0).getPrivateKeyPath()));
         } else if(ctx.getText().equals("cert-path")){
-            return "\"" + nodeList.get(0).getCertificatePath() + "\"";
+            return javaStringLiteral(String.valueOf(nodeList.get(0).getCertificatePath()));
         } else if (ctx.getText().equals("ca-names")) {
-            return "\"" + nodeList.get(0).getCertificatePath() + "\"";
+            return javaStringLiteral(String.valueOf(nodeList.get(0).getCertificatePath()));
         } else {
             return "";
         }

@@ -4,7 +4,8 @@ import java.util.Locale;
 
 public enum TestRole {
     Target,
-    Tester;
+    Tester,
+    MITM;
 
     public static TestRole fromValue(String value) {
         if (value == null) {
@@ -14,6 +15,7 @@ public enum TestRole {
         return switch (value.trim().toUpperCase(Locale.ROOT)){
             case "TARGET" -> Target;
             case "TESTER" -> Tester;
+            case "MITM" -> MITM;
             default -> throw new IllegalArgumentException("Unknown role: " + value);
         };
     }

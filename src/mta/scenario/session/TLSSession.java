@@ -1,6 +1,7 @@
 package mta.scenario.session;
 
 import de.rub.nds.tlsattacker.core.config.Config;
+import de.rub.nds.tlsattacker.core.config.delegate.CertificateDelegate;
 import de.rub.nds.tlsattacker.core.connection.AliasedConnection;
 import de.rub.nds.tlsattacker.core.constants.*;
 import de.rub.nds.tlsattacker.core.constants.AlertDescription;
@@ -51,14 +52,20 @@ import org.bouncycastle.util.io.pem.PemReader;
 import mta.protocol.Protocol;
 import mta.protocol.Variable;
 import mta.scenario.TargetExecutionMetadata;
+import mta.scenario.MitmRuntimeConfig;
 import mta.scenario.variable.*;
 
 import java.io.File;
 import java.io.FileReader;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.math.BigInteger;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.security.cert.CertificateFactory;
+import java.security.interfaces.RSAPublicKey;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
@@ -77,6 +84,7 @@ public class TLSSession implements Protocol {
     private Config config = null;
     private WorkflowExecutor executor = null;
     private State state = null;
+    private final X509CertificateConfig mitmServerRsaConfig;
     private boolean reifyServerCertificateClientHello = false;
     private final String ocspResponseFixtureDirectory;
 
@@ -85,9 +93,16 @@ public class TLSSession implements Protocol {
     }
 
     public TLSSession(String configPath, TargetExecutionMetadata targetExecutionMetadata){
+        this(configPath, targetExecutionMetadata, null);
+    }
+
+    public TLSSession(String configPath, TargetExecutionMetadata targetExecutionMetadata,
+                      MitmRuntimeConfig mitmRuntimeConfig){
         ProviderUtil.addBouncyCastleProvider();
         config = Config.createConfig(new File(configPath));
         applyTargetExecutionMetadata(config, targetExecutionMetadata);
+        mitmServerRsaConfig = mitmRuntimeConfig == null
+                ? null : loadMitmServerRsaConfig(mitmRuntimeConfig);
         ocspResponseFixtureDirectory = targetExecutionMetadata == null
                 ? "" : targetExecutionMetadata.ocspResponseFixtureDirectory();
         reifyServerCertificateClientHello =
@@ -101,6 +116,45 @@ public class TLSSession implements Protocol {
         state.addConfig(config);
 
         executor = new ExecutionEventWorkflowExecutor(state);
+    }
+
+    private static X509CertificateConfig loadMitmServerRsaConfig(MitmRuntimeConfig runtimeConfig) {
+        Path certificatePath = Path.of(runtimeConfig.certificatePath());
+        Path privateKeyPath = Path.of(runtimeConfig.privateKeyPath());
+        if (!Files.isRegularFile(certificatePath) || !Files.isRegularFile(privateKeyPath)) {
+            throw new IllegalArgumentException("MITM certificate and RSA private key files must exist");
+        }
+
+        Config identityConfig = Config.createConfig();
+        CertificateDelegate certificateDelegate = new CertificateDelegate();
+        certificateDelegate.setCertificate(certificatePath.toString());
+        certificateDelegate.setKey(privateKeyPath.toString());
+        certificateDelegate.applyDelegate(identityConfig);
+        X509CertificateConfig leafConfig = identityConfig.getCertificateChainConfig().get(0);
+
+        try (FileInputStream certificateFile = new FileInputStream(certificatePath.toFile())) {
+            java.security.cert.X509Certificate certificate =
+                    (java.security.cert.X509Certificate) CertificateFactory.getInstance("X.509")
+                    .generateCertificate(certificateFile);
+            if (!(certificate.getPublicKey() instanceof RSAPublicKey rsaPublicKey)) {
+                throw new IllegalArgumentException("MITM certificate must contain an RSA public key");
+            }
+            BigInteger modulus = rsaPublicKey.getModulus();
+            BigInteger privateExponent = leafConfig.getRsaPrivateKey();
+            if (!modulus.equals(leafConfig.getRsaModulus())
+                    || privateExponent == null
+                    || !BigInteger.valueOf(42).equals(BigInteger.valueOf(42)
+                            .modPow(rsaPublicKey.getPublicExponent(), modulus)
+                            .modPow(privateExponent, modulus))) {
+                throw new IllegalArgumentException("MITM RSA certificate and private key do not match");
+            }
+            leafConfig.setRsaPublicKey(rsaPublicKey.getPublicExponent());
+            return leafConfig;
+        } catch (IllegalArgumentException exception) {
+            throw exception;
+        } catch (Exception exception) {
+            throw new IllegalArgumentException("Cannot load MITM RSA certificate", exception);
+        }
     }
 
     private void applyTargetExecutionMetadata(Config config, TargetExecutionMetadata metadata) {
@@ -142,6 +196,9 @@ public class TLSSession implements Protocol {
     @Override
     public void accept(String alias, String ip, int port){
         AcceptAction action = new AcceptAction(alias);
+        if (mitmServerRsaConfig != null) {
+            action.setServerX509CertificateConfig(mitmServerRsaConfig);
+        }
         action.setIp(ip);
         action.setPort(port);
         action.setConnectionTimeOut(300000);
@@ -302,8 +359,6 @@ public class TLSSession implements Protocol {
         }
         throw new IllegalArgumentException("Unsupported PKCS#8 private key algorithm: " + algorithm.getId());
     }
-
-
 
     @Override
     public Variable generateRandom(Random random) {
@@ -1138,14 +1193,13 @@ public class TLSSession implements Protocol {
     }
 
     @Override
-    public Variable getRSAPreMasterSecret(String alias, Variable msg, Variable privateKey){
+    public Variable getRSAPreMasterSecret(String alias, Variable msg){
         List<byte[]> container = new ArrayList<>();
 
         MessageVariable messageVariable = (MessageVariable) msg;
 
         GetPreMasterSecretAction getMasterSecretAction = new GetPreMasterSecretAction(alias, container);
         getMasterSecretAction.setMessage_container(messageVariable.getProtocolMessages());
-        getMasterSecretAction.setPrivateKey_container((List<byte[]>) privateKey.getValue());
         trace.addTlsAction(getMasterSecretAction);
 
         return new ConstantVariable<byte[]>(container);

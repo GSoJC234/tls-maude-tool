@@ -4,6 +4,8 @@ public class Node {
     private String id;
     private String ip;
     private int port;
+    private String connectionIp;
+    private int connectionPort;
     private String mode;
     private String caCertificatePath;
     private String certificatePath;
@@ -31,6 +33,22 @@ public class Node {
 
     public void setPort(int port) {
         this.port = port;
+    }
+
+    public String getConnectionIp() {
+        return connectionIp;
+    }
+
+    public void setConnectionIp(String connectionIp) {
+        this.connectionIp = connectionIp;
+    }
+
+    public int getConnectionPort() {
+        return connectionPort;
+    }
+
+    public void setConnectionPort(int connectionPort) {
+        this.connectionPort = connectionPort;
     }
 
     public String getMode() {

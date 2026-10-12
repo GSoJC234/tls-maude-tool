@@ -78,7 +78,7 @@ public interface Protocol {
     Variable getHandshakeBody(Variable msg);
     Variable getCertificate(Variable msg);
     Variable getPublicKeyFromCertificate(Variable msg);
-    Variable getRSAPreMasterSecret(String alias, Variable msg, Variable privateKey);
+    Variable getRSAPreMasterSecret(String alias, Variable msg);
     Variable getTicket(Variable msg);
     Variable getCertificateContext(Variable msg);
 

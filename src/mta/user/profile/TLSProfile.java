@@ -24,6 +24,10 @@ public class TLSProfile {
     private String caCertificatePath;
     private String certificatePath;
     private String privateKeyPath;
+    private String ip;
+    private Integer port;
+    private String connectionIp;
+    private Integer connectionPort;
     private final Map<String, List<UserTerm>> rawFields;
 
     public TLSProfile() {
@@ -134,6 +138,38 @@ public class TLSProfile {
         this.privateKeyPath = privateKeyPath;
     }
 
+    public String getIp() {
+        return ip;
+    }
+
+    public void setIp(String ip) {
+        this.ip = ip;
+    }
+
+    public Integer getPort() {
+        return port;
+    }
+
+    public void setPort(Integer port) {
+        this.port = port;
+    }
+
+    public String getConnectionIp() {
+        return connectionIp;
+    }
+
+    public void setConnectionIp(String connectionIp) {
+        this.connectionIp = connectionIp;
+    }
+
+    public Integer getConnectionPort() {
+        return connectionPort;
+    }
+
+    public void setConnectionPort(Integer connectionPort) {
+        this.connectionPort = connectionPort;
+    }
+
     public Map<String, List<UserTerm>> getRawFields() {
         Map<String, List<UserTerm>> copy = new LinkedHashMap<String, List<UserTerm>>();
         for (Map.Entry<String, List<UserTerm>> entry : rawFields.entrySet()) {
@@ -170,6 +206,10 @@ public class TLSProfile {
                 && Objects.equals(caCertificatePath, that.caCertificatePath)
                 && Objects.equals(certificatePath, that.certificatePath)
                 && Objects.equals(privateKeyPath, that.privateKeyPath)
+                && Objects.equals(ip, that.ip)
+                && Objects.equals(port, that.port)
+                && Objects.equals(connectionIp, that.connectionIp)
+                && Objects.equals(connectionPort, that.connectionPort)
                 && Objects.equals(rawFields, that.rawFields);
     }
 
@@ -178,7 +218,8 @@ public class TLSProfile {
         return Objects.hash(testRole, tlsRole, libraryName, libraryVersion, libraryPath,
                 caCertificateType, certificateType, privateKeyType,
                 certificateSignatureAlgorithm, caCertificateSignatureAlgorithm,
-                caCertificatePath, certificatePath, privateKeyPath, rawFields);
+                caCertificatePath, certificatePath, privateKeyPath,
+                ip, port, connectionIp, connectionPort, rawFields);
     }
 
     @Override
@@ -197,6 +238,10 @@ public class TLSProfile {
                 + ", caCertificatePath='" + caCertificatePath + '\''
                 + ", certificatePath='" + certificatePath + '\''
                 + ", privateKeyPath='" + privateKeyPath + '\''
+                + ", ip='" + ip + '\''
+                + ", port=" + port
+                + ", connectionIp='" + connectionIp + '\''
+                + ", connectionPort=" + connectionPort
                 + ", rawFields=" + rawFields
                 + '}';
     }

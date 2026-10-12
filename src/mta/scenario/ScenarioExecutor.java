@@ -20,6 +20,7 @@ public class ScenarioExecutor {
     private final String scenario;
     private final String tlsAttackerConfigPath;
     private final TargetExecutionMetadata targetExecutionMetadata;
+    private final MitmRuntimeConfig mitmRuntimeConfig;
 
     public ScenarioExecutor(String scenario, String tlsAttackerConfigPath) {
         this(scenario, tlsAttackerConfigPath, TargetExecutionMetadata.empty());
@@ -28,11 +29,19 @@ public class ScenarioExecutor {
     public ScenarioExecutor(String scenario,
                             String tlsAttackerConfigPath,
                             TargetExecutionMetadata targetExecutionMetadata) {
+        this(scenario, tlsAttackerConfigPath, targetExecutionMetadata, null);
+    }
+
+    public ScenarioExecutor(String scenario,
+                            String tlsAttackerConfigPath,
+                            TargetExecutionMetadata targetExecutionMetadata,
+                            MitmRuntimeConfig mitmRuntimeConfig) {
         this.scenario = scenario;
         this.tlsAttackerConfigPath = tlsAttackerConfigPath;
         this.targetExecutionMetadata = targetExecutionMetadata == null
                 ? TargetExecutionMetadata.empty()
                 : targetExecutionMetadata;
+        this.mitmRuntimeConfig = mitmRuntimeConfig;
     }
 
     public void execute(){
@@ -48,7 +57,7 @@ public class ScenarioExecutor {
                                "  public static void main(String[] args) {\n" +
                                "    TLSSession session = null;\n" +
                                "    try {\n" +
-                               "      session = new TLSSession(\"" + javaString(this.tlsAttackerConfigPath) + "\", ScenarioExecutionContextHolder.currentOrEmpty());\n" +
+                               "      session = new TLSSession(\"" + javaString(this.tlsAttackerConfigPath) + "\", ScenarioExecutionContextHolder.currentOrEmpty(), ScenarioExecutionContextHolder.currentMitmConfig());\n" +
                                       this.scenario + "\n" +
                                "      session.execute();\n" +
                                "    } finally {\n" +
@@ -102,6 +111,7 @@ public class ScenarioExecutor {
         try {
             mainMethod = compiledClass.getMethod("main", String[].class);
             ScenarioExecutionContextHolder.set(targetExecutionMetadata);
+            ScenarioExecutionContextHolder.setMitmConfig(mitmRuntimeConfig);
             mainMethod.invoke(null, (Object) new String[]{});
         } catch (NoSuchMethodException | InvocationTargetException | IllegalAccessException e) {
             throw new RuntimeException(e);

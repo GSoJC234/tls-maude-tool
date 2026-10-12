@@ -52,9 +52,12 @@ case "$COMMAND" in
         CERTIFICATE_PATH="${CERTIFICATE_PATH:-/certs/server-ecc-cert.pem}"
         PRIVATE_KEY_PATH="${PRIVATE_KEY_PATH:-/certs/server-ecc-key.pem}"
         ;;
+      mitm)
+        # Listen/connect addresses and identity are read from the Node3 profile.
+        ;;
       *)
         echo "Unknown run mode: $TESTER_MODE" >&2
-        echo "Expected: client or server" >&2
+        echo "Expected: client, server, or mitm" >&2
         exit 2
         ;;
     esac

@@ -35,7 +35,11 @@ public class TLSProfileBuildingVisitor extends TLSProfileBaseVisitor<Object> {
     public Object visitProfileBlock(TLSProfileParser.ProfileBlockContext ctx) {
         String profileName = readProfileName(ctx.profileName());
         TLSProfile profile = new TLSProfile();
-        profile.setTestRole(TLSProfiles.TESTER.equals(profileName) ? TestRole.Tester : TestRole.Target);
+        if (TLSProfiles.TESTER.equals(profileName)) {
+            profile.setTestRole(TestRole.Tester);
+        } else if (TLSProfiles.TARGET.equals(profileName)) {
+            profile.setTestRole(TestRole.Target);
+        }
 
         for (TLSProfileParser.ProfileEntryContext entryContext : ctx.profileEntry()) {
             applyProfileEntry(profile, entryContext);
@@ -70,6 +74,10 @@ public class TLSProfileBuildingVisitor extends TLSProfileBaseVisitor<Object> {
             case "CACertificatePath" -> profile.setCaCertificatePath(stripQuotes(scalar));
             case "CertificatePath" -> profile.setCertificatePath(stripQuotes(scalar));
             case "PrivateKeyPath" -> profile.setPrivateKeyPath(stripQuotes(scalar));
+            case "Ip" -> profile.setIp(stripQuotes(scalar));
+            case "Port" -> profile.setPort(parsePort(fieldName, values));
+            case "ConnectionIp" -> profile.setConnectionIp(stripQuotes(scalar));
+            case "ConnectionPort" -> profile.setConnectionPort(parsePort(fieldName, values));
             default -> {
             }
         }
@@ -77,6 +85,16 @@ public class TLSProfileBuildingVisitor extends TLSProfileBaseVisitor<Object> {
 
     private static void validateProfileBlock(String profileName, TLSProfile profile) {
         Map<String, List<UserTerm>> rawFields = profile.getRawFields();
+        TestRole role = profile.getTestRole();
+        if (role == null) {
+            throw new IllegalArgumentException("TLSProfiles " + profileName + " must define TestRole");
+        }
+        if (TLSProfiles.TESTER.equals(profileName) && role != TestRole.Tester) {
+            throw new IllegalArgumentException("TLSProfiles tester block must have TestRole: Tester");
+        }
+        if (TLSProfiles.TARGET.equals(profileName) && role != TestRole.Target) {
+            throw new IllegalArgumentException("TLSProfiles target block must have TestRole: Target");
+        }
         if (TLSProfiles.TESTER.equals(profileName)) {
             for (String fieldName : TARGET_LIBRARY_FIELDS) {
                 if (rawFields.containsKey(fieldName)) {
@@ -85,8 +103,24 @@ public class TLSProfileBuildingVisitor extends TLSProfileBaseVisitor<Object> {
                 }
             }
         }
-        if (TLSProfiles.TARGET.equals(profileName) && !rawFields.containsKey("LibraryPath")) {
-            throw new IllegalArgumentException("TLSProfiles target profile must define LibraryPath");
+        if (role == TestRole.Target && !rawFields.containsKey("LibraryPath")) {
+            throw new IllegalArgumentException("TLSProfiles " + profileName + " target profile must define LibraryPath");
+        }
+        if (role == TestRole.MITM) {
+            for (String fieldName : Set.of("Ip", "Port", "ConnectionIp", "ConnectionPort",
+                    "CertificatePath", "PrivateKeyPath")) {
+                if (!rawFields.containsKey(fieldName)) {
+                    throw new IllegalArgumentException("TLSProfiles " + profileName
+                            + " MITM profile must define " + fieldName);
+                }
+            }
+            if (profile.getIp().isBlank() || profile.getConnectionIp().isBlank()
+                    || profile.getCertificatePath().isBlank()
+                    || profile.getPrivateKeyPath().isBlank()) {
+                throw new IllegalArgumentException("TLSProfiles " + profileName
+                        + " MITM endpoints and credentials must not be empty");
+            }
+            return;
         }
         for (String fieldName : REQUIRED_CERTIFICATE_FIELDS) {
             if (!rawFields.containsKey(fieldName)) {
@@ -201,7 +235,27 @@ public class TLSProfileBuildingVisitor extends TLSProfileBaseVisitor<Object> {
         if (ctx.TESTER() != null) {
             return TLSProfiles.TESTER;
         }
-        return TLSProfiles.TARGET;
+        if (ctx.TARGET() != null) {
+            return TLSProfiles.TARGET;
+        }
+        return readIdentifier(ctx.identifier());
+    }
+
+    private static int parsePort(String fieldName, List<UserTerm> values) {
+        if (values.size() != 1 || !(values.get(0) instanceof UserTerm.Atom atom)) {
+            throw new IllegalArgumentException("TLSProfiles field " + fieldName
+                    + " expects one numeric TCP port");
+        }
+        try {
+            int port = Integer.parseInt(atom.text());
+            if (port > 0 && port <= 65535) {
+                return port;
+            }
+        } catch (NumberFormatException ignored) {
+            // Report the same validation error for non-numeric and out-of-range ports.
+        }
+        throw new IllegalArgumentException("TLSProfiles field " + fieldName
+                + " expects a TCP port from 1 to 65535");
     }
 
     private static String readIdentifier(TLSProfileParser.IdentifierContext ctx) {

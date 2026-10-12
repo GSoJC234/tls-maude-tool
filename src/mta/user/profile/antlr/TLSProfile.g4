@@ -11,6 +11,7 @@ profileBlock
 profileName
     : TESTER
     | TARGET
+    | identifier
     ;
 
 profileEntry

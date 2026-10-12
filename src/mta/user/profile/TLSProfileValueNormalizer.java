@@ -41,6 +41,8 @@ public final class TLSProfileValueNormalizer {
             "PrivateKeyPath",
             "OCSPResponseFixtureDirectory");
 
+    private static final Set<String> HOST_FIELDS = Set.of("Ip", "ConnectionIp");
+
     private static final Set<String> SUPPORTED_ASYM_KEY_TYPES = Set.of(
             "ecdsa",
             "rsa",
@@ -242,7 +244,7 @@ public final class TLSProfileValueNormalizer {
         if (fieldName == null || METADATA_FIELDS.contains(fieldName)) {
             return List.copyOf(values);
         }
-        if (PATH_FIELDS.contains(fieldName)) {
+        if (PATH_FIELDS.contains(fieldName) || HOST_FIELDS.contains(fieldName)) {
             return normalizeScalar(fieldName, values, TLSProfileValueNormalizer::normalizePathValue);
         }
         if (ASYM_KEY_TYPE_FIELDS.contains(fieldName)) {

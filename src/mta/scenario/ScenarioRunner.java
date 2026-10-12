@@ -3,6 +3,11 @@ package mta.scenario;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import mta.config.Config;
 import mta.config.Node;
+import mta.user.profile.TLSProfile;
+import mta.user.profile.TLSProfileLoader;
+import mta.user.profile.TLSProfiles;
+import mta.user.profile.TLSRole;
+import mta.user.profile.TestRole;
 import org.antlr.v4.runtime.CharStream;
 import org.antlr.v4.runtime.CharStreams;
 import org.antlr.v4.runtime.CommonTokenStream;
@@ -20,6 +25,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 public class ScenarioRunner {
 
@@ -29,6 +35,7 @@ public class ScenarioRunner {
     private String scenario;
     private List<Node> nodes;
     private TargetExecutionMetadata targetExecutionMetadata = TargetExecutionMetadata.empty();
+    private MitmRuntimeConfig mitmRuntimeConfig;
 
     public ScenarioRunner(String sceanrio, Path testerConfigPath, Path outputDir) {
         this.scenario = sceanrio;
@@ -75,12 +82,72 @@ public class ScenarioRunner {
             Path outputDir,
             Path targetProfilePath) {
         this.scenario = readFile(scenarioPath);
-        this.nodes = List.of(buildNode(mode, ip, port, caCertificatePath, certificatePath, privateKeyPath));
         this.tlsAttackerConfigPath = tlsAttackerConfigPath;
         this.outputDir = outputDir;
         if (targetProfilePath != null) {
-            this.targetExecutionMetadata = new TargetExecutionMetadataLoader().load(targetProfilePath);
+            TLSProfiles profiles = new TLSProfileLoader().loadTLSProfiles(targetProfilePath);
+            Map.Entry<String, TLSProfile> mitmEntry = profiles.getProfiles().entrySet().stream()
+                    .filter(entry -> entry.getValue().getTestRole() == TestRole.MITM)
+                    .findFirst().orElse(null);
+            if (mitmEntry != null) {
+                if (profiles.getProfiles().size() != 3
+                        || profiles.getProfiles().values().stream()
+                                .filter(profile -> profile.getTestRole() == TestRole.Target).count() != 2
+                        || profiles.getProfiles().values().stream()
+                                .filter(profile -> profile.getTestRole() == TestRole.Target
+                                        && profile.getTlsRole() == TLSRole.Server).count() != 1
+                        || profiles.getProfiles().values().stream()
+                                .filter(profile -> profile.getTestRole() == TestRole.Target
+                                        && profile.getTlsRole() == TLSRole.Client).count() != 1) {
+                    throw new IllegalArgumentException(
+                            "MITM profile requires one Server Target, one Client Target, and one MITM node");
+                }
+                TLSProfile mitm = mitmEntry.getValue();
+                String mitmCertificate = resolveProfilePath(targetProfilePath, mitm.getCertificatePath());
+                String mitmPrivateKey = resolveProfilePath(targetProfilePath, mitm.getPrivateKeyPath());
+                mitmRuntimeConfig = new MitmRuntimeConfig(
+                        mitm.getIp(), requiredPort(mitm.getPort(), "MITM Port"),
+                        mitm.getConnectionIp(),
+                        requiredPort(mitm.getConnectionPort(), "MITM ConnectionPort"),
+                        mitmCertificate, mitmPrivateKey);
+                Node node = new Node();
+                node.setId(mitmEntry.getKey());
+                node.setMode("mitm");
+                node.setIp(mitmRuntimeConfig.listenIp());
+                node.setPort(mitmRuntimeConfig.listenPort());
+                node.setConnectionIp(mitmRuntimeConfig.serverIp());
+                node.setConnectionPort(mitmRuntimeConfig.serverPort());
+                node.setCaCertificatePath(mitm.getCaCertificatePath());
+                node.setCertificatePath(mitmCertificate);
+                node.setPrivateKeyPath(mitmPrivateKey);
+                this.nodes = List.of(node);
+            } else {
+                this.nodes = List.of(buildNode(mode, ip, port,
+                        caCertificatePath, certificatePath, privateKeyPath));
+                this.targetExecutionMetadata = new TargetExecutionMetadataLoader().load(targetProfilePath);
+            }
+        } else {
+            this.nodes = List.of(buildNode(mode, ip, port,
+                    caCertificatePath, certificatePath, privateKeyPath));
         }
+    }
+
+    private static int requiredPort(Integer port, String fieldName) {
+        if (port == null) {
+            throw new IllegalArgumentException(fieldName + " is required");
+        }
+        return port;
+    }
+
+    private static String resolveProfilePath(Path profilePath, String configuredPath) {
+        if (configuredPath == null || configuredPath.isBlank()) {
+            throw new IllegalArgumentException("MITM certificate and private key paths are required");
+        }
+        Path path = Path.of(configuredPath);
+        if (!path.isAbsolute()) {
+            path = profilePath.toAbsolutePath().normalize().getParent().resolve(path);
+        }
+        return path.normalize().toString();
     }
 
 
@@ -101,7 +168,8 @@ public class ScenarioRunner {
         List<Node> nodeList = nodes != null ? nodes : getConfig().getNodes();
         String transformedScenario = scenarioTransform(scenario, nodeList);
         ScenarioExecutor executor = new ScenarioExecutor(
-                transformedScenario, tlsAttackerConfigPath.toString(), targetExecutionMetadata);
+                transformedScenario, tlsAttackerConfigPath.toString(),
+                targetExecutionMetadata, mitmRuntimeConfig);
         executor.execute();
     }
 
