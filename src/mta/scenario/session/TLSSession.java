@@ -1768,6 +1768,17 @@ public class TLSSession implements Protocol {
     }
 
     @Override
+    public void addKeyShareEntry(String alias, Variable entry_list, Variable nonce,
+                                 Variable named_group, Variable public_key) {
+        List<KeyShareEntry> keyShareEntryList = (List<KeyShareEntry>) entry_list.getValue();
+        BuildKeyShareEntryAction keyShareEntryAction = new BuildKeyShareEntryAction(alias, keyShareEntryList);
+        keyShareEntryAction.setNamedGroup((List<NamedGroup>) named_group.getValue());
+        keyShareEntryAction.setPrivateKey((List<byte[]>) nonce.getValue());
+        keyShareEntryAction.setPublicKey((List<byte[]>) public_key.getValue());
+        trace.addTlsAction(keyShareEntryAction);
+    }
+
+    @Override
     public void addEarlyDataExtension(String alias, Variable extension_len, Variable handshake_message) {
         AddEarlyDataAction action = new AddEarlyDataAction(alias, (List<ProtocolMessage>) handshake_message.getValue());
         action.setExtensionLen((List<Integer>) extension_len.getValue());
