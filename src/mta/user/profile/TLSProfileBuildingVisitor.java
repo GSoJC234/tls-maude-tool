@@ -56,7 +56,11 @@ public class TLSProfileBuildingVisitor extends TLSProfileBaseVisitor<Object> {
         profile.putRawField(fieldName, values);
 
         String scalar = values.isEmpty() ? "" : values.get(0).source();
-        List<UserTerm> normalizedValues = TLSProfileValueNormalizer.toMaudeTerms(fieldName, values);
+        // SupportedGroups may include OpenSSL's runtime-only DEFAULT keyword. The
+        // field has no scalar profile member, and formal rendering rejects it.
+        List<UserTerm> normalizedValues = "SupportedGroups".equals(fieldName)
+                ? values
+                : TLSProfileValueNormalizer.toMaudeTerms(fieldName, values);
         String normalizedScalar = normalizedValues.isEmpty() ? "" : normalizedValues.get(0).source();
         switch (fieldName) {
             case "TestRole" -> profile.setTestRole(TestRole.fromValue(scalar));
@@ -86,6 +90,11 @@ public class TLSProfileBuildingVisitor extends TLSProfileBaseVisitor<Object> {
     private static void validateProfileBlock(String profileName, TLSProfile profile) {
         Map<String, List<UserTerm>> rawFields = profile.getRawFields();
         TestRole role = profile.getTestRole();
+        if (TLSProfileValueNormalizer.hasOpenSslDefaultGroup(rawFields.get("SupportedGroups"))
+                && (role != TestRole.Target || !"openSSL".equals(profile.getLibraryName()))) {
+            throw new IllegalArgumentException("TLSProfiles " + profileName
+                    + " SupportedGroups openssl-default requires TestRole: Target and LibraryName: openSSL");
+        }
         if (role == null) {
             throw new IllegalArgumentException("TLSProfiles " + profileName + " must define TestRole");
         }

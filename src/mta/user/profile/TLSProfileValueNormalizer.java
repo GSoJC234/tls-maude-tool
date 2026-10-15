@@ -230,8 +230,43 @@ public final class TLSProfileValueNormalizer {
     }
 
     public static List<UserTerm> validate(String fieldName, List<UserTerm> values) {
-        toMaudeTerms(fieldName, values);
+        if ("OpenSSLGroupList".equals(fieldName)) {
+            throw new IllegalArgumentException("TLSProfiles field OpenSSLGroupList has been removed; "
+                    + "put openssl-default in SupportedGroups instead");
+        }
+        if ("SupportedGroups".equals(fieldName)) {
+            boolean seenOpenSslDefault = false;
+            if (values != null) {
+                for (UserTerm value : values) {
+                    if (isOpenSslDefaultGroup(value)) {
+                        if (seenOpenSslDefault) {
+                            throw profileViolation(fieldName, value.source(),
+                                    "openssl-default may appear only once");
+                        }
+                        seenOpenSslDefault = true;
+                    } else {
+                        normalizeNamedGroup(fieldName, value);
+                    }
+                }
+            }
+        } else {
+            toMaudeTerms(fieldName, values);
+        }
         return values == null ? List.of() : List.copyOf(values);
+    }
+
+    /** OpenSSL's DEFAULT group-list keyword is runtime metadata, not an RFC named group. */
+    public static boolean isOpenSslDefaultGroup(UserTerm value) {
+        if (!(value instanceof UserTerm.Atom atom)) {
+            return false;
+        }
+        String token = atom.text();
+        return "openssl-default".equals(token)
+                || "OpenSSLDefaultGroup".equals(token);
+    }
+
+    public static boolean hasOpenSslDefaultGroup(List<UserTerm> values) {
+        return values != null && values.stream().anyMatch(TLSProfileValueNormalizer::isOpenSslDefaultGroup);
     }
 
     public static List<UserTerm> toMaudeTerms(String fieldName, List<UserTerm> values) {
@@ -392,6 +427,15 @@ public final class TLSProfileValueNormalizer {
 
     private static UserTerm normalizeNamedGroup(String fieldName, UserTerm value) {
         String token = atomText(fieldName, value);
+        if (isOpenSslDefaultGroup(value)) {
+            if ("SupportedGroups".equals(fieldName)) {
+                throw unsupported(fieldName, token,
+                        "the Maude model cannot represent OpenSSL's DEFAULT group-list keyword; "
+                                + "use --run with an already generated .scen until the model supports it");
+            }
+            throw profileViolation(fieldName, token,
+                    "openssl-default is permitted only in SupportedGroups for an OpenSSL target");
+        }
         String key = token.toLowerCase(Locale.ROOT);
         if (UNSUPPORTED_GROUPS.contains(key)) {
             throw unsupported(fieldName, token, "RFC named group is known but current Maude model does not define it");
