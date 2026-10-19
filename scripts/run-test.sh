@@ -96,7 +96,7 @@ case "$COMMAND" in
   *)
     echo "Usage:" >&2
     echo "  run-test.sh generate|--generate [tls-version] [requirement-index] [module-path] [output-dir]" >&2
-    echo "  run-test.sh run|--run [scenario-path] [mode] [ip] [port] [ca-cert-path] [cert-path] [key-path] [tls-attacker-config-path] [output-path] [--profile tlsprofile.dsl]" >&2
+    echo "  run-test.sh run|--run [scenario-path] [mode] [ip] [port] [ca-cert-path] [cert-path] [key-path] [tls-attacker-config-path] [output-path] [--profile tlsprofile.dsl] [--byte-profile tlsprofile.dsl] [--byte-deviation deviation.dsl] [--byte-value-domain valuedomains.dsl]" >&2
     echo "  run-test.sh shell" >&2
     exit 2
     ;;

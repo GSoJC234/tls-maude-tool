@@ -30,7 +30,11 @@ argumentList
     ;
 
 argument:
-    maude_constant_list | TID | functionCall | variable | value | nonce | other_constant | session_id_constant | session_id_size_constant
+    byte_reference | maude_constant_list | TID | functionCall | variable | value | nonce | other_constant | session_id_constant | session_id_size_constant
+    ;
+
+byte_reference:
+    (BYTE_REF | INVALID_BYTE_REF) LPAREN BYTE_REF_ID RPAREN
     ;
 
 variable:
@@ -87,6 +91,7 @@ early_data_payload:
 maude_constant:
       alert_constant | protocol_type_constant | protocol_version_constant | handshake_type_constant | ciphersuite_constant | certificate_type_constant
     | compression_constant | signature_and_hash_algorithm_constant | named_group_constant | psk_key_exchange_mode | msg_size_constant | curve_type_constant | padding_pattern_constant | number_constant | 'true' | 'false' | session_id_constant | session_id_size_constant | oid_filter_constant | ocsp_response_constant
+    | byte_reference
     ;
 
 padding_pattern_constant:
@@ -258,3 +263,6 @@ BUILD_HEARTBEAT: 'buildHeartbeat';
 BYTES: 'bytes';
 REPEAT_BYTE: 'repeatByte';
 HEARTBEAT_CONTENT_TYPE: 'heartbeat';
+BYTE_REF: 'byteRef';
+INVALID_BYTE_REF: 'invalidByteRef';
+BYTE_REF_ID: 'B' [0-9]+;

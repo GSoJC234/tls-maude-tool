@@ -2,6 +2,7 @@ package mta.scenario;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import mta.user.common.ByteReferenceRegistry;
 
 import javax.tools.*;
 import java.io.ByteArrayOutputStream;
@@ -21,6 +22,7 @@ public class ScenarioExecutor {
     private final String tlsAttackerConfigPath;
     private final TargetExecutionMetadata targetExecutionMetadata;
     private final MitmRuntimeConfig mitmRuntimeConfig;
+    private final ByteReferenceRegistry byteReferences;
 
     public ScenarioExecutor(String scenario, String tlsAttackerConfigPath) {
         this(scenario, tlsAttackerConfigPath, TargetExecutionMetadata.empty());
@@ -36,12 +38,21 @@ public class ScenarioExecutor {
                             String tlsAttackerConfigPath,
                             TargetExecutionMetadata targetExecutionMetadata,
                             MitmRuntimeConfig mitmRuntimeConfig) {
+        this(scenario, tlsAttackerConfigPath, targetExecutionMetadata, mitmRuntimeConfig, null);
+    }
+
+    public ScenarioExecutor(String scenario,
+                            String tlsAttackerConfigPath,
+                            TargetExecutionMetadata targetExecutionMetadata,
+                            MitmRuntimeConfig mitmRuntimeConfig,
+                            ByteReferenceRegistry byteReferences) {
         this.scenario = scenario;
         this.tlsAttackerConfigPath = tlsAttackerConfigPath;
         this.targetExecutionMetadata = targetExecutionMetadata == null
                 ? TargetExecutionMetadata.empty()
                 : targetExecutionMetadata;
         this.mitmRuntimeConfig = mitmRuntimeConfig;
+        this.byteReferences = byteReferences;
     }
 
     public void execute(){
@@ -112,6 +123,7 @@ public class ScenarioExecutor {
             mainMethod = compiledClass.getMethod("main", String[].class);
             ScenarioExecutionContextHolder.set(targetExecutionMetadata);
             ScenarioExecutionContextHolder.setMitmConfig(mitmRuntimeConfig);
+            ScenarioExecutionContextHolder.setByteReferences(byteReferences);
             mainMethod.invoke(null, (Object) new String[]{});
         } catch (NoSuchMethodException | InvocationTargetException | IllegalAccessException e) {
             throw new RuntimeException(e);

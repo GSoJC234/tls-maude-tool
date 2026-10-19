@@ -80,6 +80,16 @@ public interface ScenarioListener extends ParseTreeListener {
 	 */
 	void exitArgument(ScenarioParser.ArgumentContext ctx);
 	/**
+	 * Enter a parse tree produced by {@link ScenarioParser#byte_reference}.
+	 * @param ctx the parse tree
+	 */
+	void enterByte_reference(ScenarioParser.Byte_referenceContext ctx);
+	/**
+	 * Exit a parse tree produced by {@link ScenarioParser#byte_reference}.
+	 * @param ctx the parse tree
+	 */
+	void exitByte_reference(ScenarioParser.Byte_referenceContext ctx);
+	/**
 	 * Enter a parse tree produced by {@link ScenarioParser#variable}.
 	 * @param ctx the parse tree
 	 */

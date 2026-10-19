@@ -251,7 +251,7 @@ public class Main {
 
     private static void runScenario(String[] args) {
         if (args.length < 10) {
-            System.err.println("Usage: --run [scenario path] [mode] [ip] [port] [ca certificate path] [certificate path] [private key path] [tls-attacker configuration path] [output file path] [--profile tls profile path]");
+            System.err.println("Usage: --run [scenario path] [mode] [ip] [port] [ca certificate path] [certificate path] [private key path] [tls-attacker configuration path] [output file path] [--profile tls profile path] [--byte-profile tlsprofile.dsl] [--byte-deviation deviation.dsl] [--byte-value-domain valuedomains.dsl]");
             System.exit(1);
         }
         String scenarioPath = args[1];
@@ -263,7 +263,8 @@ public class Main {
         String privateKeyPath = args[7];
         String tlsAttackerConfigPath = args[8];
         String outputPath = args[9];
-        Path targetProfilePath = parseRunProfilePath(args);
+        RunOptions runOptions = parseRunOptions(args);
+        Path targetProfilePath = runOptions.targetProfilePath();
 
         System.out.println("   Run formal mta.scenario");
         System.out.println("   Scenario path : " + scenarioPath);
@@ -289,25 +290,37 @@ public class Main {
                 privateKeyPath,
                 Path.of(tlsAttackerConfigPath),
                 Path.of(outputPath),
-                targetProfilePath);
+                targetProfilePath,
+                runOptions.byteProfilePath() == null ? targetProfilePath : runOptions.byteProfilePath(),
+                runOptions.byteDeviationPath(),
+                runOptions.byteValueDomainPath());
         scenarioRunner.execute();
     }
 
-    private static Path parseRunProfilePath(String[] args) {
+    private record RunOptions(Path targetProfilePath, Path byteProfilePath, Path byteDeviationPath,
+                              Path byteValueDomainPath) { }
+
+    private static RunOptions parseRunOptions(String[] args) {
         Path profilePath = null;
+        Path byteProfile = null;
+        Path byteDeviation = null;
+        Path byteValueDomain = null;
         int index = 10;
         while (index < args.length) {
-            if ("--profile".equals(args[index])) {
-                if (index + 1 >= args.length) {
-                    throw new IllegalArgumentException("--profile requires a tlsprofile.dsl path");
-                }
-                profilePath = Path.of(args[index + 1]);
-                index += 2;
-                continue;
+            if (index + 1 >= args.length) {
+                throw new IllegalArgumentException(args[index] + " requires a path");
             }
-            throw new IllegalArgumentException("Unknown --run option: " + args[index]);
+            Path value = Path.of(args[index + 1]);
+            switch (args[index]) {
+                case "--profile" -> profilePath = value;
+                case "--byte-profile" -> byteProfile = value;
+                case "--byte-deviation" -> byteDeviation = value;
+                case "--byte-value-domain" -> byteValueDomain = value;
+                default -> throw new IllegalArgumentException("Unknown --run option: " + args[index]);
+            }
+            index += 2;
         }
-        return profilePath;
+        return new RunOptions(profilePath, byteProfile, byteDeviation, byteValueDomain);
     }
 
     private static void runVisualizer(String[] args) {

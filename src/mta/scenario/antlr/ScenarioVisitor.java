@@ -55,6 +55,12 @@ public interface ScenarioVisitor<T> extends ParseTreeVisitor<T> {
 	 */
 	T visitArgument(ScenarioParser.ArgumentContext ctx);
 	/**
+	 * Visit a parse tree produced by {@link ScenarioParser#byte_reference}.
+	 * @param ctx the parse tree
+	 * @return the visitor result
+	 */
+	T visitByte_reference(ScenarioParser.Byte_referenceContext ctx);
+	/**
 	 * Visit a parse tree produced by {@link ScenarioParser#variable}.
 	 * @param ctx the parse tree
 	 * @return the visitor result

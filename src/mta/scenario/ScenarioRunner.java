@@ -8,6 +8,7 @@ import mta.user.profile.TLSProfileLoader;
 import mta.user.profile.TLSProfiles;
 import mta.user.profile.TLSRole;
 import mta.user.profile.TestRole;
+import mta.user.common.ByteReferenceRegistry;
 import org.antlr.v4.runtime.CharStream;
 import org.antlr.v4.runtime.CharStreams;
 import org.antlr.v4.runtime.CommonTokenStream;
@@ -36,6 +37,7 @@ public class ScenarioRunner {
     private List<Node> nodes;
     private TargetExecutionMetadata targetExecutionMetadata = TargetExecutionMetadata.empty();
     private MitmRuntimeConfig mitmRuntimeConfig;
+    private ByteReferenceRegistry byteReferences;
 
     public ScenarioRunner(String sceanrio, Path testerConfigPath, Path outputDir) {
         this.scenario = sceanrio;
@@ -81,7 +83,28 @@ public class ScenarioRunner {
             Path tlsAttackerConfigPath,
             Path outputDir,
             Path targetProfilePath) {
+        this(scenarioPath, mode, ip, port, caCertificatePath, certificatePath, privateKeyPath,
+                tlsAttackerConfigPath, outputDir, targetProfilePath, null, null, null);
+    }
+
+    public ScenarioRunner(
+            Path scenarioPath,
+            String mode,
+            String ip,
+            int port,
+            String caCertificatePath,
+            String certificatePath,
+            String privateKeyPath,
+            Path tlsAttackerConfigPath,
+            Path outputDir,
+            Path targetProfilePath,
+            Path byteProfilePath,
+            Path byteDeviationPath,
+            Path byteValueDomainPath) {
         this.scenario = readFile(scenarioPath);
+        // Rebuild current DSL bindings and check referenced IDs and kinds before opening a connection.
+        this.byteReferences = ByteReferenceRegistry.forScenario(this.scenario, byteProfilePath,
+                byteDeviationPath, byteValueDomainPath);
         this.tlsAttackerConfigPath = tlsAttackerConfigPath;
         this.outputDir = outputDir;
         if (targetProfilePath != null) {
@@ -169,7 +192,7 @@ public class ScenarioRunner {
         String transformedScenario = scenarioTransform(scenario, nodeList);
         ScenarioExecutor executor = new ScenarioExecutor(
                 transformedScenario, tlsAttackerConfigPath.toString(),
-                targetExecutionMetadata, mitmRuntimeConfig);
+                targetExecutionMetadata, mitmRuntimeConfig, byteReferences);
         executor.execute();
     }
 

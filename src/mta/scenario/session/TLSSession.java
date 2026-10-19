@@ -56,6 +56,7 @@ import mta.protocol.Protocol;
 import mta.protocol.Variable;
 import mta.scenario.TargetExecutionMetadata;
 import mta.scenario.MitmRuntimeConfig;
+import mta.scenario.ScenarioExecutionContextHolder;
 import mta.scenario.variable.*;
 
 import java.io.File;
@@ -72,6 +73,7 @@ import java.security.interfaces.ECPublicKey;
 import java.security.interfaces.RSAPublicKey;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
@@ -574,6 +576,80 @@ public class TLSSession implements Protocol {
             result[i] = (byte) values[i];
         }
         return new ConstantVariable<>(List.of(result));
+    }
+
+    /** Resolve an opaque scen reference from the DSL bindings loaded for this run. */
+    public Variable byteRef(String id, boolean invalid) {
+        return new ConstantVariable<>(List.of(ScenarioExecutionContextHolder.resolveBytes(id, invalid)));
+    }
+
+    /** Preserve ordered semantic constants and raw references until the action executes. */
+    public Variable wireValueList(Variable... values) {
+        if (values == null || values.length == 0) {
+            throw new IllegalArgumentException("wireValueList requires at least one value");
+        }
+        for (Variable value : values) {
+            if (value == null || value.getValue() == null) {
+                throw new IllegalArgumentException("Mixed c[...] contains a missing variable");
+            }
+        }
+        List<Object> ordered = new AbstractList<>() {
+            @Override
+            public Object get(int index) {
+                if (index < 0) {
+                    throw new IndexOutOfBoundsException(index);
+                }
+                for (Variable value : values) {
+                    List<?> part = value.getValue();
+                    if (part == null) {
+                        throw new IllegalStateException("Mixed c[...] variable has no values");
+                    }
+                    if (index < part.size()) {
+                        return part.get(index);
+                    }
+                    index -= part.size();
+                }
+                throw new IndexOutOfBoundsException(index);
+            }
+
+            @Override
+            public int size() {
+                int size = 0;
+                for (Variable value : values) {
+                    List<?> part = value.getValue();
+                    if (part == null) {
+                        throw new IllegalStateException("Mixed c[...] variable has no values");
+                    }
+                    size += part.size();
+                }
+                return size;
+            }
+        };
+        return () -> ordered;
+    }
+
+    /** A raw declared-length reference must encode exactly its own wire field width. */
+    private static List<Integer> integerField(Variable value, int width, String field) {
+        if (value == null || value.getValue() == null) {
+            throw new IllegalArgumentException(field + " is missing");
+        }
+        List<?> items = value.getValue();
+        if (items.size() == 1 && items.get(0) instanceof byte[] raw) {
+            if (raw.length != width || width < 1 || width > 3) {
+                throw new IllegalArgumentException(field + " requires exactly " + width + " encoded bytes");
+            }
+            int number = 0;
+            for (byte octet : raw) {
+                number = (number << 8) | (octet & 0xff);
+            }
+            return List.of(number);
+        }
+        for (Object item : items) {
+            if (!(item instanceof Integer)) {
+                throw new IllegalArgumentException(field + " expects integer values or one byteRef");
+            }
+        }
+        return (List<Integer>) items;
     }
 
     @Override
@@ -1259,16 +1335,9 @@ public class TLSSession implements Protocol {
         List<Record> container = new ArrayList<>();
 
         BuildRecordAction action = new BuildRecordAction(alias, container);
-        action.setProtocolMessageType((List<ProtocolMessageType>) content_type.getValue());
-        List<?> recordVersionValue = record_version.getValue();
-        if (recordVersionValue != null
-                && !recordVersionValue.isEmpty()
-                && recordVersionValue.get(0) instanceof byte[] rawRecordVersion) {
-            action.setProtocolVersionBytes(rawRecordVersion);
-        } else {
-            action.setProtocolVersion((List<ProtocolVersion>) recordVersionValue);
-        }
-        action.setProtocolMessageLength((List<Integer>) record_len.getValue());
+        action.setProtocolMessageType(content_type.getValue());
+        action.setProtocolVersion(record_version.getValue());
+        action.setProtocolMessageLength(record_len.getValue());
         action.setProtocolMessage((List<ProtocolMessage>) message.getValue());
 
         trace.addTlsAction(action);
@@ -1291,24 +1360,19 @@ public class TLSSession implements Protocol {
         List<ProtocolMessage> container = new ArrayList<>();
 
         BuildClientHelloAction action = new BuildClientHelloAction(alias, container);
-        action.setHandshakeType((List<HandshakeMessageType>) handshake_type.getValue());
-        action.setVersion((List<ProtocolVersion>) versions.getValue());
-        action.setCipherSuitesLen((List<Integer>) ciphers_len.getValue());
-        action.setCipherSuites((List<CipherSuite>) ciphers.getValue());
+        action.setHandshakeType(handshake_type.getValue());
+        action.setVersion(versions.getValue());
+        action.setCipherSuitesLen(ciphers_len.getValue());
+        action.setCipherSuites(ciphers.getValue());
         action.setRandom((List<byte[]>) random.getValue());
         action.setSessionId((List<byte[]>) sessionId.getValue());
         if (legacySessionIdLength) {
-            action.setSessionIdLen((List<Integer>) sessionIdLength.getValue());
+            action.setSessionIdLen(sessionIdLength.getValue());
         } else {
-            action.setSessionIdLength((List<Integer>) sessionIdLength.getValue());
+            action.setSessionIdLength(sessionIdLength.getValue());
         }
-        action.setCompressionsLen((List<Integer>) compression_len.getValue());
-        List<?> compressionMethods = methods.getValue();
-        if (compressionMethods.size() == 1 && compressionMethods.get(0) instanceof byte[] rawCompressionBytes) {
-            action.setCompressionBytes(rawCompressionBytes);
-        } else {
-            action.setCompressions((List<CompressionMethod>) compressionMethods);
-        }
+        action.setCompressionsLen(compression_len.getValue());
+        action.setCompressions(methods.getValue());
         trace.addTlsAction(action);
 
         return new ProtocolMessageVariable(container);
@@ -1318,10 +1382,11 @@ public class TLSSession implements Protocol {
     public Variable buildServerHello(String alias, Variable handshake_type, Variable version, Variable suite, Variable random, Variable session_len, Variable sessionId, Variable compression){
         List<ProtocolMessage> container = new ArrayList<>();
 
-        List<HandshakeMessageType> handshakeTypes = (List<HandshakeMessageType>) handshake_type.getValue();
-        if (!handshakeTypes.isEmpty() && handshakeTypes.get(0) == HandshakeMessageType.CLIENT_HELLO) {
+        List<?> handshakeTypeValues = handshake_type.getValue();
+        if (!handshakeTypeValues.isEmpty()
+                && handshakeTypeValues.get(0) == HandshakeMessageType.CLIENT_HELLO) {
             BuildWrongSideClientHelloAction action = new BuildWrongSideClientHelloAction(alias, container);
-            action.setHandshakeType(handshakeTypes);
+            action.setHandshakeType((List<HandshakeMessageType>) handshakeTypeValues);
             action.setVersion((List<ProtocolVersion>) version.getValue());
             action.setCipherSuite((List<CipherSuite>) suite.getValue());
             action.setRandom((List<byte[]>) random.getValue());
@@ -1331,13 +1396,13 @@ public class TLSSession implements Protocol {
         }
 
         BuildServerHelloAction action = new BuildServerHelloAction(alias, container);
-        action.setHandshakeType(handshakeTypes);
-        action.setVersion((List<ProtocolVersion>) version.getValue());
-        action.setCipherSuite((List<CipherSuite>) suite.getValue());
+        action.setHandshakeType(handshake_type.getValue());
+        action.setVersion(version.getValue());
+        action.setCipherSuite(suite.getValue());
         action.setRandom((List<byte[]>) random.getValue());
         action.setSessionId((List<byte[]>) sessionId.getValue());
-        action.setSessionIdLen((List<Integer>) session_len.getValue());
-        action.setCompression((List<CompressionMethod>) compression.getValue());
+        action.setSessionIdLen(session_len.getValue());
+        action.setCompression(compression.getValue());
         trace.addTlsAction(action);
 
         return new ProtocolMessageVariable(container);
@@ -1348,9 +1413,9 @@ public class TLSSession implements Protocol {
         List<ProtocolMessage> container = new ArrayList<>();
 
         BuildECDHEServerKeyExchangeAction action = new BuildECDHEServerKeyExchangeAction(alias, container);
-        action.setHandshakeType((List<HandshakeMessageType>) handshake_type.getValue());
-        action.setCurveType((List<EllipticCurveType>) curve_type.getValue());
-        action.setNamedCurve((List<NamedGroup>) named_curve.getValue());
+        action.setHandshakeType(handshake_type.getValue());
+        action.setCurveType(curve_type.getValue());
+        action.setNamedCurve(named_curve.getValue());
         action.setECPrivateKey((List<byte[]>) ec_private.getValue());
         action.setSignatureKey((List<byte[]>) signature_key.getValue());
         trace.addTlsAction(action);
@@ -1363,7 +1428,7 @@ public class TLSSession implements Protocol {
         List<ProtocolMessage> container = new ArrayList<>();
 
         BuildServerHelloDoneAction action = new BuildServerHelloDoneAction(alias, container);
-        action.setHandshakeType((List<HandshakeMessageType>) handshake_type.getValue());
+        action.setHandshakeType(handshake_type.getValue());
         trace.addTlsAction(action);
 
         return new ProtocolMessageVariable(container);
@@ -1374,7 +1439,7 @@ public class TLSSession implements Protocol {
         List<ProtocolMessage> container = new ArrayList<>();
 
         BuildECDHClientKeyExchangeAction action = new BuildECDHClientKeyExchangeAction(alias, container);
-        action.setHandshakeType((List<HandshakeMessageType>) handshake_type.getValue());
+        action.setHandshakeType(handshake_type.getValue());
         action.setECPrivateKey((List<byte[]>) ec_private.getValue());
 
         trace.addTlsAction(action);
@@ -1385,11 +1450,11 @@ public class TLSSession implements Protocol {
     public Variable buildCertificate(String alias, Variable handshakeType, Variable certificate_len, Variable certificate, Variable certificate_request_context_len, Variable certificate_request_context) {
         List<ProtocolMessage> container = new ArrayList<>();
         BuildCertificateAction action = new BuildCertificateAction(alias, container);
-        action.setHandshakeType((List<HandshakeMessageType>) handshakeType.getValue());
-        action.setCertificate((List<CertificateEntry>) certificate.getValue());
-        action.setCertificateLen((List<Integer>) certificate_len.getValue());
+        action.setHandshakeType(handshakeType.getValue());
+        action.setCertificate(certificate.getValue());
+        action.setCertificateLen(certificate_len.getValue());
         action.setCertificateRequestContext((List<byte[]>)certificate_request_context.getValue());
-        action.setCertificateRequestContextLen((List<Integer>) certificate_request_context_len.getValue());
+        action.setCertificateRequestContextLen(certificate_request_context_len.getValue());
 
         trace.addTlsAction(action);
         return new ProtocolMessageVariable(container);
@@ -1398,10 +1463,13 @@ public class TLSSession implements Protocol {
     @Override
     public Variable buildCertificate(String alias, Variable handshakeType, Variable certificate_len, Variable certificate) {
         List<ProtocolMessage> container = new ArrayList<>();
+        List<?> handshakeTypeValues = handshakeType.getValue();
         List<HandshakeMessageType> handshakeTypes =
-                (List<HandshakeMessageType>) handshakeType.getValue();
+                handshakeTypeValues.size() == 1 && handshakeTypeValues.get(0) instanceof byte[]
+                        ? null
+                        : (List<HandshakeMessageType>) handshakeTypeValues;
         if (reifyServerCertificateClientHello
-                && !handshakeTypes.isEmpty()
+                && handshakeTypes != null && !handshakeTypes.isEmpty()
                 && handshakeTypes.get(0) == HandshakeMessageType.CLIENT_HELLO) {
             LOGGER.info(
                     "Concretizing TLS 1.2 server Certificate mutation as a wrong-side ClientHello");
@@ -1413,9 +1481,9 @@ public class TLSSession implements Protocol {
         }
 
         BuildCertificateAction action = new BuildCertificateAction(alias, container);
-        action.setHandshakeType(handshakeTypes);
-        action.setCertificate((List<CertificateEntry>) certificate.getValue());
-        action.setCertificateLen((List<Integer>) certificate_len.getValue());
+        action.setHandshakeType(handshakeType.getValue());
+        action.setCertificate(certificate.getValue());
+        action.setCertificateLen(certificate_len.getValue());
 
         trace.addTlsAction(action);
         return new ProtocolMessageVariable(container);
@@ -1429,14 +1497,19 @@ public class TLSSession implements Protocol {
         if (certificateMessage == null) {
             throw new IllegalArgumentException("Certificate message is required");
         }
-        if (ocspResponse == null || ocspResponse.getValue() == null
-                || ocspResponse.getValue().size() != 1
-                || !(ocspResponse.getValue().get(0) instanceof OcspResponseSpec)) {
-            throw new IllegalArgumentException("Expected one OCSP response constant");
+        List<?> responseValues = ocspResponse == null ? null : ocspResponse.getValue();
+        if (responseValues == null || responseValues.size() != 1) {
+            throw new IllegalArgumentException("Expected one OCSP response constant or byteRef");
         }
-        OcspResponseSpec spec = (OcspResponseSpec) ocspResponse.getValue().get(0);
-        byte[] ocspResponseBytes =
-                OcspResponseFixtureResolver.load(ocspResponseFixtureDirectory, spec);
+        Object responseValue = responseValues.get(0);
+        byte[] ocspResponseBytes;
+        if (responseValue instanceof byte[] raw) {
+            ocspResponseBytes = raw.clone();
+        } else if (responseValue instanceof OcspResponseSpec spec) {
+            ocspResponseBytes = OcspResponseFixtureResolver.load(ocspResponseFixtureDirectory, spec);
+        } else {
+            throw new IllegalArgumentException("Expected one OCSP response constant or byteRef");
+        }
         AddCertificateEntryStatusRequestExtensionAction action =
                 new AddCertificateEntryStatusRequestExtensionAction(
                         alias, (List<ProtocolMessage>) certificateMessage.getValue());
@@ -1461,7 +1534,7 @@ public class TLSSession implements Protocol {
 
         BuildRSAClientKeyExchangeAction action =
                 new BuildRSAClientKeyExchangeAction(alias, container);
-        action.setHandshakeTypeContainer((List<HandshakeMessageType>) handshake_type.getValue());
+        action.setHandshakeTypeContainer(handshake_type.getValue());
         action.setPublicKeyContainer((List<PublicKeyContent>) public_key.getValue());
         action.setPreMasterSecretContainer((List<byte[]>) pre_master_secret.getValue());
         trace.addTlsAction(action);
@@ -1473,7 +1546,7 @@ public class TLSSession implements Protocol {
     public Variable buildEncryptedExtension(String alias, Variable handshake_type) {
         List<ProtocolMessage> container = new ArrayList<>();
         BuildEncryptedExtensionAction action = new BuildEncryptedExtensionAction(alias, container);
-        action.setHandshakeType((List<HandshakeMessageType>) handshake_type.getValue());
+        action.setHandshakeType(handshake_type.getValue());
 
         trace.addTlsAction(action);
         return new ProtocolMessageVariable(container);
@@ -1483,11 +1556,11 @@ public class TLSSession implements Protocol {
     public Variable buildCertificateRequest(String alias, Variable handshake_type, Variable certificate_type, Variable certificate_type_length, Variable certificate_algo, Variable certificate_algo_length){
         List<ProtocolMessage> container = new ArrayList<>();
         BuildCertificateRequestAction action = new BuildCertificateRequestAction(alias, container);
-        action.setHandshakeType((List<HandshakeMessageType>) handshake_type.getValue());
-        action.setClientCertificateTypes((List<ClientCertificateType>) certificate_type.getValue());
-        action.setClientCertificateTypesLen((List<Integer>) certificate_type_length.getValue());
-        action.setSignatureAndHashAlgorithms((List<SignatureAndHashAlgorithm>) certificate_algo.getValue());
-        action.setSignatureAndHashAlgorithmsLen((List<Integer>) certificate_algo_length.getValue());
+        action.setHandshakeType(handshake_type.getValue());
+        action.setClientCertificateTypes(certificate_type.getValue());
+        action.setClientCertificateTypesLen(certificate_type_length.getValue());
+        action.setSignatureAndHashAlgorithms(certificate_algo.getValue());
+        action.setSignatureAndHashAlgorithmsLen(certificate_algo_length.getValue());
 
         trace.addTlsAction(action);
         return new ProtocolMessageVariable(container);
@@ -1497,9 +1570,9 @@ public class TLSSession implements Protocol {
     public Variable buildCertificateRequest(String alias, Variable handshake_type, Variable certificate_context_len, Variable certificate_context) {
         List<ProtocolMessage> container = new ArrayList<>();
         BuildCertificateRequestAction action = new BuildCertificateRequestAction(alias, container);
-        action.setHandshakeType((List<HandshakeMessageType>) handshake_type.getValue());
+        action.setHandshakeType(handshake_type.getValue());
         action.setCertificateRequestContext((List<byte[]>) certificate_context.getValue());
-        action.setCertificateRequestContextLen((List<Integer>) certificate_context_len.getValue());
+        action.setCertificateRequestContextLen(certificate_context_len.getValue());
 
         trace.addTlsAction(action);
         return new ProtocolMessageVariable(container);
@@ -1509,7 +1582,7 @@ public class TLSSession implements Protocol {
     public Variable buildCertificateVerify(String alias, Variable handshake_type, Variable certificate_private_key) {
         List<ProtocolMessage> container = new ArrayList<>();
         BuildCertificateVerifyAction action = new BuildCertificateVerifyAction(alias, container);
-        action.setHandshakeType((List<HandshakeMessageType>) handshake_type.getValue());
+        action.setHandshakeType(handshake_type.getValue());
         action.setCertificatePrivateKey((List<byte[]>) certificate_private_key.getValue());
         trace.addTlsAction(action);
         return new ProtocolMessageVariable(container);
@@ -1519,8 +1592,8 @@ public class TLSSession implements Protocol {
     public Variable buildCertificateVerify(String alias, Variable handshake_type, Variable signatureHashAlgorithm, Variable certificate_private_key) {
         List<ProtocolMessage> container = new ArrayList<>();
         BuildCertificateVerifyAction action = new BuildCertificateVerifyAction(alias, container);
-        action.setHandshakeType((List<HandshakeMessageType>) handshake_type.getValue());
-        action.setSignature_and_hash_algorithm_container((List<SignatureAndHashAlgorithm>)signatureHashAlgorithm.getValue());
+        action.setHandshakeType(handshake_type.getValue());
+        action.setSignature_and_hash_algorithm_container(signatureHashAlgorithm.getValue());
         action.setCertificatePrivateKey((List<byte[]>) certificate_private_key.getValue());
         trace.addTlsAction(action);
         return new ProtocolMessageVariable(container);
@@ -1530,9 +1603,10 @@ public class TLSSession implements Protocol {
     public Variable buildCertificateVerify(String alias, Variable handshake_type, Variable wireSignatureHashAlgorithm, Variable signingSignatureHashAlgorithm, Variable certificate_private_key) {
         List<ProtocolMessage> container = new ArrayList<>();
         BuildCertificateVerifyAction action = new BuildCertificateVerifyAction(alias, container);
-        action.setHandshakeType((List<HandshakeMessageType>) handshake_type.getValue());
-        action.setSignature_and_hash_algorithm_container((List<SignatureAndHashAlgorithm>)wireSignatureHashAlgorithm.getValue());
-        action.setSigningSignatureAndHashAlgorithmContainer((List<SignatureAndHashAlgorithm>)signingSignatureHashAlgorithm.getValue());
+        action.setHandshakeType(handshake_type.getValue());
+        action.setSignature_and_hash_algorithm_container(wireSignatureHashAlgorithm.getValue());
+        action.setSigningSignatureAndHashAlgorithmContainer(
+                (List<SignatureAndHashAlgorithm>) signingSignatureHashAlgorithm.getValue());
         action.setCertificatePrivateKey((List<byte[]>) certificate_private_key.getValue());
         trace.addTlsAction(action);
         return new ProtocolMessageVariable(container);
@@ -1567,8 +1641,8 @@ public class TLSSession implements Protocol {
                                    Variable payload, Variable padding) {
         List<ProtocolMessage> container = new ArrayList<>();
         BuildHeartbeatAction action = new BuildHeartbeatAction(alias, container);
-        action.setHeartbeatMessageType((List<Integer>) heartbeatType.getValue());
-        action.setDeclaredPayloadLength((List<Integer>) declaredPayloadLength.getValue());
+        action.setHeartbeatMessageType(heartbeatType.getValue());
+        action.setDeclaredPayloadLength(declaredPayloadLength.getValue());
         action.setPayload((List<byte[]>) payload.getValue());
         action.setPadding((List<byte[]>) padding.getValue());
         trace.addTlsAction(action);
@@ -1599,7 +1673,7 @@ public class TLSSession implements Protocol {
     public Variable buildFinished(String alias, Variable handshake_type) {
         List<ProtocolMessage> container = new ArrayList<>();
         BuildFinishedAction action = new BuildFinishedAction(alias, container);
-        action.setHandshakeType((List<HandshakeMessageType>) handshake_type.getValue());
+        action.setHandshakeType(handshake_type.getValue());
 
         trace.addTlsAction(action);
         return new ProtocolMessageVariable(container);
@@ -1609,7 +1683,7 @@ public class TLSSession implements Protocol {
     public Variable buildFinished(String alias, Variable handshake_type, Variable verify_data) {
         List<ProtocolMessage> container = new ArrayList<>();
         BuildFinishedAction action = new BuildFinishedAction(alias, container);
-        action.setHandshakeType((List<HandshakeMessageType>) handshake_type.getValue());
+        action.setHandshakeType(handshake_type.getValue());
         action.setVerifyData((List<byte[]>) verify_data.getValue());
 
         trace.addTlsAction(action);
@@ -1620,8 +1694,8 @@ public class TLSSession implements Protocol {
     public Variable buildAlert(String alias, Variable level, Variable description) {
         List<ProtocolMessage> container = new ArrayList<>();
         BuildAlertAction action = new BuildAlertAction(alias, container);
-        action.setAlertLevel((List<AlertLevel>) level.getValue());
-        action.setAlertDescription((List<AlertDescription>) description.getValue());
+        action.setAlertLevel(level.getValue());
+        action.setAlertDescription(description.getValue());
 
         trace.addTlsAction(action);
         return new ProtocolMessageVariable(container);
@@ -1632,7 +1706,7 @@ public class TLSSession implements Protocol {
         List<ProtocolMessage> container = new ArrayList<>();
 
         BuildNewSessionTicket action = new BuildNewSessionTicket(alias, container);
-        action.setTicket((List<SessionTicket>)ticket.getValue());
+        action.setTicket((List<SessionTicket>) ticket.getValue());
         trace.addTlsAction(action);
 
         return new ProtocolMessageVariable(container);
@@ -1641,16 +1715,16 @@ public class TLSSession implements Protocol {
     @Override
     public void addSupportedVersionExtension(String alias, Variable extension_len, Variable handshake_message, Variable supported_versions){
         AddSupportedVersionAction action = new AddSupportedVersionAction(alias, (List<ProtocolMessage>) handshake_message.getValue());
-        action.setExtensions((List<ProtocolVersion>) supported_versions.getValue());
-        action.setExtensionLen((List<Integer>) extension_len.getValue());
+        action.setExtensions(supported_versions.getValue());
+        action.setExtensionLen(extension_len.getValue());
         trace.addTlsAction(action);
     }
 
     @Override
     public void addSignatureAlgorithmExtension(String alias, Variable extension_len, Variable handshake_message, Variable algorithms){
         AddSignatureAndHashAlgorithmAction action = new AddSignatureAndHashAlgorithmAction(alias, (List<ProtocolMessage>) handshake_message.getValue());
-        action.setExtensions((List<SignatureAndHashAlgorithm>) algorithms.getValue());
-        action.setExtensionLen((List<Integer>) extension_len.getValue());
+        action.setExtensions(algorithms.getValue());
+        action.setExtensionLen(extension_len.getValue());
 
         trace.addTlsAction(action);
     }
@@ -1658,8 +1732,8 @@ public class TLSSession implements Protocol {
     @Override
     public void addSignatureAlgorithmCertExtension(String alias, Variable extension_len, Variable handshake_message, Variable algorithms){
         AddSignatureAlgorithmCertsAction action = new AddSignatureAlgorithmCertsAction(alias, (List<ProtocolMessage>) handshake_message.getValue());
-        action.setExtensions((List<SignatureAndHashAlgorithm>) algorithms.getValue());
-        action.setExtensionLen((List<Integer>) extension_len.getValue());
+        action.setExtensions(algorithms.getValue());
+        action.setExtensionLen(extension_len.getValue());
 
         trace.addTlsAction(action);
     }
@@ -1667,24 +1741,22 @@ public class TLSSession implements Protocol {
     @Override
     public void addSupportedSignatureAlgorithmExtension(String alias, Variable handshake_message, Variable supported_signature_algorithms) {
         AddSignatureAndHashAlgorithmAction action = new AddSignatureAndHashAlgorithmAction(alias, (List<ProtocolMessage>) handshake_message.getValue());
-        action.setExtensions((List<SignatureAndHashAlgorithm>) supported_signature_algorithms.getValue());
-        action.setExtensionLen((List<Integer>) supported_signature_algorithms.getValue());
+        action.setExtensions(supported_signature_algorithms.getValue());
         trace.addTlsAction(action);
     }
 
     @Override
     public void addNamedCurvesExtension(String alias, Variable handshake_message, Variable named_curves) {
         AddSupportedGroupAction action = new AddSupportedGroupAction(alias, (List<ProtocolMessage>) handshake_message.getValue());
-        action.setExtensions((List<NamedGroup>) named_curves.getValue());
-        action.setExtensionLen((List<Integer>) named_curves.getValue());
+        action.setExtensions(named_curves.getValue());
         trace.addTlsAction(action);
     }
 
     @Override
     public void addSupportedGroupExtension(String alias, Variable extension_len, Variable handshake_message, Variable supported_groups){
         AddSupportedGroupAction action = new AddSupportedGroupAction(alias, (List<ProtocolMessage>) handshake_message.getValue());
-        action.setExtensions((List<NamedGroup>) supported_groups.getValue());
-        action.setExtensionLen((List<Integer>) extension_len.getValue());
+        action.setExtensions(supported_groups.getValue());
+        action.setExtensionLen(extension_len.getValue());
 
         trace.addTlsAction(action);
     }
@@ -1692,8 +1764,8 @@ public class TLSSession implements Protocol {
     @Override
     public void addPSKExchangeModeExtension(String alias, Variable extension_len, Variable handshake_message, Variable psk_exchange_modes) {
         AddPSKExchangeModeAction action = new AddPSKExchangeModeAction(alias, (List<ProtocolMessage>) handshake_message.getValue());
-        action.setExtensions((List<PskKeyExchangeMode>) psk_exchange_modes.getValue());
-        action.setExtensionLen((List<Integer>) extension_len.getValue());
+        action.setExtensions(psk_exchange_modes.getValue());
+        action.setExtensionLen(extension_len.getValue());
 
         trace.addTlsAction(action);
     }
@@ -1702,7 +1774,7 @@ public class TLSSession implements Protocol {
     public void addCHPreSharedKeyExtension(String alias, Variable extension_len, Variable handshake_message, Variable ticket) {
         AddCHPreSharedKeyAction action = new AddCHPreSharedKeyAction(alias, (List<ProtocolMessage>) handshake_message.getValue());
         action.setExtensions((List<SessionTicket>) ticket.getValue());
-        action.setExtensionLen((List<Integer>) extension_len.getValue());
+        action.setExtensionLen(extension_len.getValue());
         trace.addTlsAction(action);
     }
 
@@ -1731,7 +1803,7 @@ public class TLSSession implements Protocol {
         action.setExtensions(oids);
         action.setValuesDer(valuesDer);
         if (extension_len != null) {
-            action.setExtensionLen((List<Integer>) extension_len.getValue());
+            action.setExtensionLen(extension_len.getValue());
         }
         trace.addTlsAction(action);
     }
@@ -1747,8 +1819,8 @@ public class TLSSession implements Protocol {
     @Override
     public void addSHPreSharedKeyExtension(String alias, Variable extension_len, Variable handshake_message, Variable selected_identity) {
         AddSHPreSharedKeyAction action = new AddSHPreSharedKeyAction(alias, (List<ProtocolMessage>) handshake_message.getValue());
-        action.setExtensions((List<Integer>) selected_identity.getValue());
-        action.setExtensionLen((List<Integer>) extension_len.getValue());
+        action.setExtensions(selected_identity.getValue());
+        action.setExtensionLen(extension_len.getValue());
         trace.addTlsAction(action);
     }
 
@@ -1762,7 +1834,7 @@ public class TLSSession implements Protocol {
     public void addKeyShareEntry(String alias, Variable entry_list, Variable nonce, Variable named_group) {
         List<KeyShareEntry> keyShareEntryList = (List<KeyShareEntry>) entry_list.getValue();
         BuildKeyShareEntryAction keyShareEntryAction = new BuildKeyShareEntryAction(alias, keyShareEntryList);
-        keyShareEntryAction.setNamedGroup((List<NamedGroup>) named_group.getValue());
+        keyShareEntryAction.setNamedGroup(named_group.getValue());
         keyShareEntryAction.setPrivateKey((List<byte[]>) nonce.getValue());
         trace.addTlsAction(keyShareEntryAction);
     }
@@ -1772,7 +1844,7 @@ public class TLSSession implements Protocol {
                                  Variable named_group, Variable public_key) {
         List<KeyShareEntry> keyShareEntryList = (List<KeyShareEntry>) entry_list.getValue();
         BuildKeyShareEntryAction keyShareEntryAction = new BuildKeyShareEntryAction(alias, keyShareEntryList);
-        keyShareEntryAction.setNamedGroup((List<NamedGroup>) named_group.getValue());
+        keyShareEntryAction.setNamedGroup(named_group.getValue());
         keyShareEntryAction.setPrivateKey((List<byte[]>) nonce.getValue());
         keyShareEntryAction.setPublicKey((List<byte[]>) public_key.getValue());
         trace.addTlsAction(keyShareEntryAction);
@@ -1781,65 +1853,65 @@ public class TLSSession implements Protocol {
     @Override
     public void addEarlyDataExtension(String alias, Variable extension_len, Variable handshake_message) {
         AddEarlyDataAction action = new AddEarlyDataAction(alias, (List<ProtocolMessage>) handshake_message.getValue());
-        action.setExtensionLen((List<Integer>) extension_len.getValue());
+        action.setExtensionLen(extension_len.getValue());
         trace.addTlsAction(action);
     }
 
     @Override
     public void addPostHandshakeExtension(String alias, Variable extension_len, Variable handshake_message) {
         AddPostHandshakeAuthAction action = new AddPostHandshakeAuthAction(alias, (List<ProtocolMessage>) handshake_message.getValue());
-        action.setExtensionLen((List<Integer>) extension_len.getValue());
+        action.setExtensionLen(extension_len.getValue());
         trace.addTlsAction(action);
     }
 
     @Override
     public void addKeyShareExtension(String alias, Variable extension_len, Variable handshake_message, Variable key_share_entry_list) {
         AddKeyShareAction action = new AddKeyShareAction(alias, (List<ProtocolMessage>) handshake_message.getValue());
-        action.setExtensions((List<KeyShareEntry>) key_share_entry_list.getValue());
-        action.setExtensionLen((List<Integer>) extension_len.getValue());
+        action.setExtensions(key_share_entry_list.getValue());
+        action.setExtensionLen(extension_len.getValue());
         trace.addTlsAction(action);
     }
 
     @Override
     public void addHRRKeyShareExtension(String alias, Variable extension_len, Variable handshake_message, Variable named_group) {
         AddHRRKeyShareAction action = new AddHRRKeyShareAction(alias, (List<ProtocolMessage>) handshake_message.getValue());
-        action.setExtensions((List<NamedGroup>) named_group.getValue());
-        action.setExtensionLen((List<Integer>) extension_len.getValue());
+        action.setExtensions(named_group.getValue());
+        action.setExtensionLen(extension_len.getValue());
         trace.addTlsAction(action);
     }
 
     @Override
     public void addPostHandshakeAuthExtension(String alias, Variable extension_len, Variable handshake_message) {
         AddPostHandshakeAuthAction action = new AddPostHandshakeAuthAction(alias, (List<ProtocolMessage>) handshake_message.getValue());
-        action.setExtensionLen((List<Integer>) extension_len.getValue());
+        action.setExtensionLen(extension_len.getValue());
         trace.addTlsAction(action);
     }
 
     @Override
     public void addRenegotiationInfoExtension(String alias, Variable extension_len, Variable handshake_message) {
         AddRenegotiationInfoAction action = new AddRenegotiationInfoAction(alias, (List<ProtocolMessage>) handshake_message.getValue());
-        action.setExtensionLen((List<Integer>) extension_len.getValue());
+        action.setExtensionLen(extension_len.getValue());
         trace.addTlsAction(action);
     }
 
     @Override
     public void addCKSExtension(String alias, Variable extension_len, Variable handshake_message) {
         AddCKSAction action = new AddCKSAction(alias, (List<ProtocolMessage>) handshake_message.getValue());
-        action.setExtensionLen((List<Integer>) extension_len.getValue());
+        action.setExtensionLen(extension_len.getValue());
         trace.addTlsAction(action);
     }
 
     @Override
     public void addExtensionLen(String alias, Variable extension_len, Variable handshake_message) {
         AddExtensionLenAction action = new AddExtensionLenAction(alias, (List<ProtocolMessage>) handshake_message.getValue());
-        action.setExtensionLen((List<Integer>) extension_len.getValue());
+        action.setExtensionLen(extension_len.getValue());
         trace.addTlsAction(action);
     }
 
     @Override
     public void addHandshakeLen(String alias, Variable handshake_len, Variable handshake_message) {
         AddHandshakeLenAction action = new AddHandshakeLenAction(alias, (List<ProtocolMessage>) handshake_message.getValue());
-        action.setHandshakeLen((List<Integer>) handshake_len.getValue());
+        action.setHandshakeLen(handshake_len.getValue());
         trace.addTlsAction(action);
     }
 
@@ -1911,7 +1983,8 @@ public class TLSSession implements Protocol {
         MessageVariable messageVariable = (MessageVariable) msg;
 
         ReEncryptRSAClientKeyExchange reEncryptRSAClientKeyExchange = new ReEncryptRSAClientKeyExchange(alias, messageVariable.getProtocolMessages(), messageVariable.getRecordMessages());
-        reEncryptRSAClientKeyExchange.setEncryptKey_container((List<PublicKeyContent>) encryptKey.getValue());
+        reEncryptRSAClientKeyExchange.setEncryptKey_container(
+                (List<PublicKeyContent>) encryptKey.getValue());
         reEncryptRSAClientKeyExchange.setPreMasterSecret_container((List<byte[]>) premasterSecret.getValue());
         trace.addTlsAction(reEncryptRSAClientKeyExchange);
 
@@ -1944,22 +2017,29 @@ public class TLSSession implements Protocol {
     @Override
     public void addPaddingExtension(String alias, Variable padding_length, Variable padding_pattern,
                                     Variable handshake_message) {
-        List<?> lengths = padding_length == null ? null : padding_length.getValue();
-        if (lengths == null || lengths.size() != 1 || !(lengths.get(0) instanceof Integer)) {
+        List<Integer> lengths = integerField(padding_length, 2, "padding.length");
+        if (lengths.size() != 1) {
             throw new IllegalArgumentException("Padding extension requires exactly one length value");
         }
-        int length = (Integer) lengths.get(0);
+        int length = lengths.get(0);
         List<?> patterns = padding_pattern == null ? null : padding_pattern.getValue();
         if (patterns == null || patterns.size() != 1) {
             throw new IllegalArgumentException("Padding extension requires exactly one padding pattern");
         }
         Object patternValue = patterns.get(0);
-        if (!(patternValue instanceof mta.maude.constant.PaddingPattern)) {
-            throw new IllegalArgumentException("Unsupported padding pattern: " + patternValue);
-        }
         AddPaddingExtensionAction action = new AddPaddingExtensionAction(
                 alias, (List<ProtocolMessage>) handshake_message.getValue());
-        action.setPaddingBytes(((mta.maude.constant.PaddingPattern) patternValue).toBytes(length));
+        if (patternValue instanceof byte[] rawPadding) {
+            action.setPaddingBytes(rawPadding.clone());
+            action.setExtensionLenExact(length);
+        } else if (patternValue instanceof mta.maude.constant.PaddingPattern symbolicPattern) {
+            action.setPaddingBytes(symbolicPattern.toBytes(length));
+            if (padding_length.getValue().get(0) instanceof byte[]) {
+                action.setExtensionLenExact(length);
+            }
+        } else {
+            throw new IllegalArgumentException("Unsupported padding pattern: " + patternValue);
+        }
         trace.addTlsAction(action);
     }
 
@@ -1968,7 +2048,7 @@ public class TLSSession implements Protocol {
                                       Variable handshakeMessage) {
         AddHeartbeatExtensionAction action = new AddHeartbeatExtensionAction(
                 alias, (List<ProtocolMessage>) handshakeMessage.getValue());
-        action.setHeartbeatMode((List<Integer>) heartbeatMode.getValue());
+        action.setHeartbeatMode(heartbeatMode.getValue());
         trace.addTlsAction(action);
     }
 

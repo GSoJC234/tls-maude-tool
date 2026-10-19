@@ -133,7 +133,9 @@ public class ScenarioTransformVisitor extends ScenarioBaseVisitor<String> {
     }
 
     @Override public String visitArgument(ScenarioParser.ArgumentContext ctx) {
-        if(ctx.maude_constant_list() != null) {
+        if (ctx.byte_reference() != null) {
+            return visit(ctx.byte_reference());
+        } else if(ctx.maude_constant_list() != null) {
             return visit(ctx.maude_constant_list());
         } else if (ctx.functionCall() != null) {
             return visit(ctx.functionCall());
@@ -155,6 +157,12 @@ public class ScenarioTransformVisitor extends ScenarioBaseVisitor<String> {
         else {
             return "";
         }
+    }
+
+    @Override
+    public String visitByte_reference(ScenarioParser.Byte_referenceContext ctx) {
+        boolean invalid = ctx.getStart().getText().equals("invalidByteRef");
+        return "session.byteRef(" + javaStringLiteral(ctx.BYTE_REF_ID().getText()) + ", " + invalid + ")";
     }
 
     private String tidLiteral(String rawTid) {
@@ -214,9 +222,19 @@ public class ScenarioTransformVisitor extends ScenarioBaseVisitor<String> {
         if (ctx.maude_constant().size() == 1) {
             ScenarioParser.Maude_constantContext constant = ctx.maude_constant(0);
             if (constant.session_id_constant() != null
-                    || constant.session_id_size_constant() != null) {
+                    || constant.session_id_size_constant() != null
+                    || constant.byte_reference() != null) {
                 return visit(constant);
             }
+        }
+        if (ctx.maude_constant().stream().anyMatch(constant -> constant.byte_reference() != null)) {
+            return "session.wireValueList(" + ctx.maude_constant().stream()
+                    .map(constant -> constant.byte_reference() != null
+                            || constant.session_id_constant() != null
+                            || constant.session_id_size_constant() != null
+                            ? visit(constant)
+                            : "session.constant(" + visit(constant) + ")")
+                    .collect(Collectors.joining(", ")) + ")";
         }
 
         StringBuilder sb = new StringBuilder();
