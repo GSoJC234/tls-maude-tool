@@ -42,6 +42,18 @@ public class GeneratedTestModuleRenderer {
         for (String extraModule : spec.getExtraProtectingModules()) {
             joiner.add("  protecting " + extraModule + " .");
         }
+        if (spec.getByteReferences() != null && !spec.getByteReferences().entries().isEmpty()) {
+            // ByteRefId and the byteRef constructors belong to the future formal model.
+            // Only generation-local IDs are declared here.
+            for (String id : spec.getByteReferences().entries().keySet()) {
+                joiner.add("  op " + id + " : -> ByteRefId .");
+            }
+            for (var entry : spec.getByteReferences().entries().entrySet()) {
+                joiner.add("  --- " + entry.getKey() + " bound from " + entry.getValue().location()
+                        + " (" + (entry.getValue().invalid() ? "invalidByte" : "byte")
+                        + ", " + entry.getValue().length() + " bytes)");
+            }
+        }
         joiner.add("");
         joiner.add(tlsConfigurationRenderer.renderEq(spec.getTlsConfigurationName(), spec.getTlsProfiles()));
         joiner.add("");

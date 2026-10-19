@@ -3,6 +3,7 @@ package mta.maude.module;
 import mta.user.behavior.BehaviorDeviationSpecification;
 import mta.user.behavior.BehaviorSpecLoader;
 import mta.user.common.UserTerm;
+import mta.user.common.ByteReferenceRegistry;
 import mta.user.profile.TLSProfile;
 import mta.user.profile.TLSProfileLoader;
 import mta.user.profile.TLSProfiles;
@@ -79,6 +80,7 @@ public class UserScenarioModuleBuilder {
         spec.setBehaviorDeviationSpecification(behavior);
         spec.setValueDomainsSpec(valueDomains);
         spec.setScenarioSpec(scenarioSpec);
+        spec.setByteReferences(ByteReferenceRegistry.lower(spec));
         applyDefaults(spec, profilePath.toAbsolutePath().normalize().getParent());
         return spec;
     }
@@ -135,6 +137,10 @@ public class UserScenarioModuleBuilder {
         collectProtocolVersion(versions, profiles.getTester());
         collectProtocolVersion(versions, profiles.getTarget());
         if (versions.isEmpty()) {
+            if (hasOpaqueVersion(profiles.getTester()) || hasOpaqueVersion(profiles.getTarget())) {
+                throw new IllegalArgumentException("TLSProfile Version is opaque in every profile; "
+                        + "a concrete Version is needed to select the TLS-12 or TLS-13 formal base model");
+            }
             return "TLS-13";
         }
         if (versions.size() > 1) {
@@ -170,6 +176,10 @@ public class UserScenarioModuleBuilder {
             return;
         }
         for (UserTerm value : values) {
+            if (mta.user.common.ByteValueSyntax.containsByteValue(value)
+                    || mta.user.common.ByteValueSyntax.containsByteReference(value)) {
+                continue;
+            }
             String rendered = renderVersionTerm(value);
             if ("TLS12".equals(rendered) || rendered.contains("TLS-12")) {
                 versions.add("TLS-12");
@@ -178,6 +188,16 @@ public class UserScenarioModuleBuilder {
                 versions.add("TLS-13");
             }
         }
+    }
+
+    private boolean hasOpaqueVersion(TLSProfile profile) {
+        if (profile == null) {
+            return false;
+        }
+        List<UserTerm> values = profile.getRawFields().get("Version");
+        return values != null && values.stream().anyMatch(value ->
+                mta.user.common.ByteValueSyntax.containsByteValue(value)
+                        || mta.user.common.ByteValueSyntax.containsByteReference(value));
     }
 
     private String renderVersionTerm(UserTerm term) {

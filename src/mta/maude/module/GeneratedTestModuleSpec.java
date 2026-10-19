@@ -1,6 +1,7 @@
 package mta.maude.module;
 
 import mta.maude.MaudeRunManifest;
+import mta.user.common.ByteReferenceRegistry;
 import mta.user.behavior.BehaviorDeviationSpecification;
 import mta.user.profile.TLSProfiles;
 import mta.user.scenario.ScenarioSpec;
@@ -29,6 +30,7 @@ public class GeneratedTestModuleSpec {
     private BehaviorDeviationSpecification behaviorDeviationSpecification;
     private ValueDomainsSpec valueDomainsSpec;
     private ScenarioSpec scenarioSpec;
+    private ByteReferenceRegistry byteReferences;
 
     public String getModuleName() {
         return moduleName;
@@ -176,6 +178,14 @@ public class GeneratedTestModuleSpec {
 
     public void setScenarioSpec(ScenarioSpec scenarioSpec) {
         this.scenarioSpec = scenarioSpec;
+    }
+
+    public ByteReferenceRegistry getByteReferences() {
+        return byteReferences;
+    }
+
+    public void setByteReferences(ByteReferenceRegistry byteReferences) {
+        this.byteReferences = byteReferences;
     }
 
     public MaudeRunManifest toRunManifest() {

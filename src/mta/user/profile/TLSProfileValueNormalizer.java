@@ -1,6 +1,7 @@
 package mta.user.profile;
 
 import mta.user.common.UserTerm;
+import mta.user.common.ByteValueSyntax;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -244,7 +245,8 @@ public final class TLSProfileValueNormalizer {
                                     "openssl-default may appear only once");
                         }
                         seenOpenSslDefault = true;
-                    } else {
+                    } else if (!ByteValueSyntax.containsByteValue(value)
+                            && !ByteValueSyntax.containsByteReference(value)) {
                         normalizeNamedGroup(fieldName, value);
                     }
                 }
@@ -317,7 +319,8 @@ public final class TLSProfileValueNormalizer {
         if (values.size() != 1) {
             throw profileViolation(fieldName, values.toString(), "expects exactly one value");
         }
-        return List.of(normalizer.normalize(fieldName, values.get(0)));
+        UserTerm value = values.get(0);
+        return List.of(hasOpaqueBytes(value) ? value : normalizer.normalize(fieldName, value));
     }
 
     private static List<UserTerm> normalizeEach(String fieldName,
@@ -325,9 +328,13 @@ public final class TLSProfileValueNormalizer {
                                                 FieldValueNormalizer normalizer) {
         List<UserTerm> normalized = new ArrayList<UserTerm>();
         for (UserTerm value : values) {
-            normalized.add(normalizer.normalize(fieldName, value));
+            normalized.add(hasOpaqueBytes(value) ? value : normalizer.normalize(fieldName, value));
         }
         return List.copyOf(normalized);
+    }
+
+    private static boolean hasOpaqueBytes(UserTerm value) {
+        return ByteValueSyntax.containsByteValue(value) || ByteValueSyntax.containsByteReference(value);
     }
 
     private static UserTerm normalizeProtocolVersion(String fieldName, UserTerm value) {

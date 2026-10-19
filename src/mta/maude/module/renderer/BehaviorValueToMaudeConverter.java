@@ -2,6 +2,7 @@ package mta.maude.module.renderer;
 
 import mta.maude.constant.CipherSuite;
 import mta.user.common.UserTerm;
+import mta.user.common.ByteValueSyntax;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -166,18 +167,30 @@ final class BehaviorValueToMaudeConverter {
     }
 
     String renderNode(UserTerm value) {
+        if (ByteValueSyntax.containsByteReference(value)) {
+            return termRenderer.renderTerm(value);
+        }
         return termRenderer.renderTerm(normalizeNode(value));
     }
 
     String renderEventType(UserTerm value) {
+        if (ByteValueSyntax.containsByteReference(value)) {
+            return termRenderer.renderTerm(value);
+        }
         return termRenderer.renderTerm(normalizeEventType(value));
     }
 
     String renderRuleLabel(UserTerm value) {
+        if (ByteValueSyntax.containsByteReference(value)) {
+            return termRenderer.renderTerm(value);
+        }
         return termRenderer.renderRuleLabel(value);
     }
 
     String renderRuleMessageType(UserTerm value) {
+        if (ByteValueSyntax.containsByteReference(value)) {
+            return termRenderer.renderTerm(value);
+        }
         if (value instanceof UserTerm.RawMaude) {
             return termRenderer.renderTerm(value);
         }
@@ -185,6 +198,9 @@ final class BehaviorValueToMaudeConverter {
     }
 
     String renderNoCheckLabel(UserTerm label) {
+        if (ByteValueSyntax.containsByteReference(label)) {
+            return termRenderer.renderTerm(label);
+        }
         if (label instanceof UserTerm.Atom atom && atom.text().matches("[0-9]+")) {
             return "label[" + atom.text() + "]";
         }
@@ -210,6 +226,10 @@ final class BehaviorValueToMaudeConverter {
 
     private LoweredValue lowerMessageValue(String fieldName, UserTerm value) {
         if (value instanceof UserTerm.RawMaude) {
+            return LoweredValue.wrapped(value);
+        }
+        if (ByteValueSyntax.containsByteReference(value)
+                && !(value instanceof UserTerm.ListTerm && isSequenceMessageField(fieldName))) {
             return LoweredValue.wrapped(value);
         }
         if (LENGTH_FIELDS.contains(fieldName)) {
@@ -250,6 +270,10 @@ final class BehaviorValueToMaudeConverter {
 
     private UserTerm lowerAttributeValue(String attributeName, UserTerm value) {
         if (value instanceof UserTerm.RawMaude) {
+            return value;
+        }
+        if (ByteValueSyntax.containsByteReference(value)
+                && !(value instanceof UserTerm.ListTerm && isSequenceAttribute(attributeName))) {
             return value;
         }
         return switch (attributeName) {
@@ -571,11 +595,26 @@ final class BehaviorValueToMaudeConverter {
         if (value instanceof UserTerm.ListTerm list) {
             List<UserTerm> normalized = new ArrayList<UserTerm>();
             for (UserTerm item : list.values()) {
-                normalized.add(normalizer.apply(item));
+                normalized.add(ByteValueSyntax.containsByteReference(item) ? item : normalizer.apply(item));
             }
             return new UserTerm.ListTerm(normalized);
         }
-        return normalizer.apply(value);
+        return ByteValueSyntax.containsByteReference(value) ? value : normalizer.apply(value);
+    }
+
+    private static boolean isSequenceMessageField(String fieldName) {
+        return Set.of("version", "protocol", "supported-versions", "cipherSuites", "compressions",
+                "certificateTypes", "certificateAlgos", "certificate-verify-algorithm",
+                "signature-algorithms", "signature-algorithms-cert", "supported-groups",
+                "key-shares-groups", "key-shares", "psk-key-exchange-mode").contains(fieldName);
+    }
+
+    private static boolean isSequenceAttribute(String name) {
+        return Set.of("cipherSuites", "selectedCipherSuite", "compressions", "selectedCompression",
+                "supportedVersions", "selectedVersion", "selectedSupportedVersions",
+                "signatureAlgorithms", "selectedSignatureAlgorithms", "certificateAlgo",
+                "keyShares", "selectedKeyShares", "supportedGroups", "selectedSupportedGroups",
+                "keyExchangeGroup", "pskKeyExchangeModes", "selectedPskKeyExchangeModes").contains(name);
     }
 
     private String ownerToTid(String owner, String fieldName) {

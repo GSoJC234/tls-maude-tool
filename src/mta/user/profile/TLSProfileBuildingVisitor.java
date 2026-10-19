@@ -1,6 +1,7 @@
 package mta.user.profile;
 
 import mta.user.common.UserTerm;
+import mta.user.common.ByteValueSyntax;
 import mta.user.profile.antlr.TLSProfileBaseVisitor;
 import mta.user.profile.antlr.TLSProfileParser;
 
@@ -62,9 +63,10 @@ public class TLSProfileBuildingVisitor extends TLSProfileBaseVisitor<Object> {
                 ? values
                 : TLSProfileValueNormalizer.toMaudeTerms(fieldName, values);
         String normalizedScalar = normalizedValues.isEmpty() ? "" : normalizedValues.get(0).source();
+        boolean opaqueBytes = values.stream().anyMatch(ByteValueSyntax::containsByteValue);
         switch (fieldName) {
-            case "TestRole" -> profile.setTestRole(TestRole.fromValue(scalar));
-            case "TLSRole" -> profile.setTlsRole(TLSRole.fromValue(scalar));
+            case "TestRole" -> { if (!opaqueBytes) profile.setTestRole(TestRole.fromValue(scalar)); }
+            case "TLSRole" -> { if (!opaqueBytes) profile.setTlsRole(TLSRole.fromValue(scalar)); }
             case "LibraryName" -> profile.setLibraryName(stripQuotes(scalar));
             case "LibraryVersion" -> profile.setLibraryVersion(stripQuotes(scalar));
             case "LibraryPath" -> profile.setLibraryPath(stripQuotes(scalar));
@@ -79,9 +81,9 @@ public class TLSProfileBuildingVisitor extends TLSProfileBaseVisitor<Object> {
             case "CertificatePath" -> profile.setCertificatePath(stripQuotes(scalar));
             case "PrivateKeyPath" -> profile.setPrivateKeyPath(stripQuotes(scalar));
             case "Ip" -> profile.setIp(stripQuotes(scalar));
-            case "Port" -> profile.setPort(parsePort(fieldName, values));
+            case "Port" -> { if (!opaqueBytes) profile.setPort(parsePort(fieldName, values)); }
             case "ConnectionIp" -> profile.setConnectionIp(stripQuotes(scalar));
-            case "ConnectionPort" -> profile.setConnectionPort(parsePort(fieldName, values));
+            case "ConnectionPort" -> { if (!opaqueBytes) profile.setConnectionPort(parsePort(fieldName, values)); }
             default -> {
             }
         }
@@ -139,6 +141,8 @@ public class TLSProfileBuildingVisitor extends TLSProfileBaseVisitor<Object> {
         }
         if (profile.getCertificateType() != null
                 && profile.getPrivateKeyType() != null
+                && !rawFields.getOrDefault("CertificateType", List.of()).stream().anyMatch(ByteValueSyntax::containsByteValue)
+                && !rawFields.getOrDefault("PrivateKeyType", List.of()).stream().anyMatch(ByteValueSyntax::containsByteValue)
                 && !profile.getCertificateType().equals(profile.getPrivateKeyType())) {
             throw new IllegalArgumentException("TLSProfiles " + profileName
                     + " profile CertificateType must match PrivateKeyType");
