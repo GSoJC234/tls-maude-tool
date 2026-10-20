@@ -36,6 +36,7 @@ public interface Protocol {
     Variable constant(OidFilterSpec... filters);
     Variable constant(OcspResponseSpec... responses);
     Variable constant(PaddingPattern pattern);
+    Variable constant(ClientKeyExchangeField field);
     /** Supplies an exact byte sequence without depending on TLS-Attacker defaults. */
     Variable bytes(int... values);
     /** Supplies a repeated byte, including zero-length payloads and padding. */
@@ -95,6 +96,14 @@ public interface Protocol {
     Variable buildECDHClientKeyExchange(String alias, Variable handshake_type, Variable ec_private);
     Variable buildClientKeyExchange(String alias, Variable handshake_type, Variable public_key,
                                     Variable pre_master_secret);
+    /** Replaces the RSA ciphertext on the wire, leaving the local premaster secret unchanged. */
+    Variable buildClientKeyExchange(String alias, Variable handshake_type, Variable public_key,
+                                    Variable pre_master_secret, Variable encrypted_pre_master_secret);
+    /** Uses an External PSK key and a wire PSK identity for RSA-PSK.
+     * Also accepts the earlier (ClientKeyExchangeField, value) form for compatibility. */
+    Variable buildClientKeyExchange(String alias, Variable handshake_type, Variable public_key,
+                                    Variable pre_master_secret, Variable psk_key_or_field,
+                                    Variable psk_identity_or_value);
 
 
     Variable buildCertificate(String alias, Variable handshake_type, Variable certificate_len, Variable certificate);

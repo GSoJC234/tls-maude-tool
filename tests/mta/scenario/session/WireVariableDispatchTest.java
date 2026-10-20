@@ -11,12 +11,14 @@ import de.rub.nds.tlsattacker.core.state.State;
 import de.rub.nds.tlsattacker.core.workflow.WorkflowTrace;
 import de.rub.nds.tlsattacker.core.workflow.action.TlsAction;
 import de.rub.nds.tlsattacker.core.workflow.action.custom.BuildHeartbeatAction;
+import de.rub.nds.tlsattacker.core.workflow.action.custom.BuildRSAClientKeyExchangeAction;
 import de.rub.nds.tlsattacker.core.workflow.action.custom.BuildServerHelloAction;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import mta.protocol.Variable;
+import mta.maude.constant.ClientKeyExchangeField;
 import mta.scenario.variable.ConstantVariable;
 
 /** Regression checks for enum/raw-byte dispatch without a peer or Maude executable. */
@@ -28,6 +30,7 @@ public final class WireVariableDispatchTest {
         testByteLengthBypassesSymbolicCategories();
         testMixedWireValuesRemainTypedAndOrdered();
         testHeartbeatValuesAreResolvedAtExecution();
+        testClientKeyExchangePositionalBytesRemainDistinct();
     }
 
     private static void testDeferredVariableContainersRemainLive() throws Exception {
@@ -106,6 +109,42 @@ public final class WireVariableDispatchTest {
                 "Heartbeat byteRef length must be an exact literal, not a symbolic category");
     }
 
+    private static void testClientKeyExchangePositionalBytesRemainDistinct() throws Exception {
+        TLSSession rsaSession = newSession();
+        Variable ciphertext = constant(new byte[] {1});
+        rsaSession.buildClientKeyExchange("N1",
+                constant(HandshakeMessageType.CLIENT_KEY_EXCHANGE),
+                new ConstantVariable<>(new ArrayList<>()), constant(new byte[48]), ciphertext);
+        BuildRSAClientKeyExchangeAction rsaAction = lastCkeAction(rsaSession);
+        check(field(rsaAction, "encryptedPreMasterSecret") == ciphertext.getValue(),
+                "Five-argument RSA CKE must override only the wire ciphertext");
+        check(field(rsaAction, "pskKey") == null && field(rsaAction, "pskIdentity") == null,
+                "RSA ciphertext override was confused with RSA-PSK inputs");
+
+        TLSSession pskSession = newSession();
+        Variable key = constant(new byte[] {1, 2, 3, 4});
+        Variable identity = constant(new byte[] {'a', 'l', 'i', 'c', 'e', 0, 'a', 'd', 'm', 'i', 'n'});
+        pskSession.buildClientKeyExchange("N1",
+                constant(HandshakeMessageType.CLIENT_KEY_EXCHANGE),
+                new ConstantVariable<>(new ArrayList<>()), constant(new byte[48]), key, identity);
+        BuildRSAClientKeyExchangeAction pskAction = lastCkeAction(pskSession);
+        check(field(pskAction, "pskKey") == key.getValue()
+                        && field(pskAction, "pskIdentity") == identity.getValue(),
+                "Six-argument RSA-PSK CKE must keep key and wire identity distinct");
+        check(field(pskAction, "encryptedPreMasterSecret") == null,
+                "RSA-PSK key was incorrectly treated as a ciphertext override");
+
+        TLSSession legacySession = newSession();
+        legacySession.buildClientKeyExchange("N1",
+                constant(HandshakeMessageType.CLIENT_KEY_EXCHANGE),
+                new ConstantVariable<>(new ArrayList<>()), constant(new byte[48]),
+                legacySession.constant(ClientKeyExchangeField.PSK_IDENTITY), identity);
+        BuildRSAClientKeyExchangeAction legacyAction = lastCkeAction(legacySession);
+        check(field(legacyAction, "pskKey") == null
+                        && field(legacyAction, "pskIdentity") == identity.getValue(),
+                "Earlier field-selector CKE form must remain compatible");
+    }
+
     private static TLSSession newSession() {
         return new TLSSession("resources/tls-attacker/default_config.xml");
     }
@@ -122,6 +161,15 @@ public final class WireVariableDispatchTest {
         check(last instanceof BuildServerHelloAction,
                 "Expected a BuildServerHelloAction after building ServerHello");
         return (BuildServerHelloAction) last;
+    }
+
+    private static BuildRSAClientKeyExchangeAction lastCkeAction(TLSSession session)
+            throws ReflectiveOperationException {
+        WorkflowTrace trace = (WorkflowTrace) field(session, "trace");
+        TlsAction last = trace.getTlsActions().getLast();
+        check(last instanceof BuildRSAClientKeyExchangeAction,
+                "Expected a BuildRSAClientKeyExchangeAction");
+        return (BuildRSAClientKeyExchangeAction) last;
     }
 
     private static Object field(Object receiver, String name) throws ReflectiveOperationException {

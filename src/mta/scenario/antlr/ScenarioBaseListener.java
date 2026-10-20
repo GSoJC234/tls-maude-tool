@@ -223,6 +223,18 @@ public class ScenarioBaseListener implements ScenarioListener {
 	 *
 	 * <p>The default implementation does nothing.</p>
 	 */
+	@Override public void enterClient_key_exchange_field_constant(ScenarioParser.Client_key_exchange_field_constantContext ctx) { }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 */
+	@Override public void exitClient_key_exchange_field_constant(ScenarioParser.Client_key_exchange_field_constantContext ctx) { }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 */
 	@Override public void enterPadding_pattern_constant(ScenarioParser.Padding_pattern_constantContext ctx) { }
 	/**
 	 * {@inheritDoc}

@@ -32,6 +32,8 @@ public final class ByteReferenceContractTest {
         testUserAssertionAndHexSyntax();
         testEveryProfileValuePositionCanBeLowered();
         testMixedNormalization();
+        testClientKeyExchangeWireFields();
+        testExternalPskKeyAndWireIdentity();
         testExpandedIdsAndOpaqueModule();
         testScenarioReferenceValidation();
         testAssumedScenarioDirectBinding();
@@ -119,6 +121,83 @@ public final class ByteReferenceContractTest {
         check(rendered.contains("TLS-RSA-WITH-AES-128-CBC-SHA"),
                 "ordinary sibling in a mixed BehaviorDeviation list was not normalized");
         check(rendered.contains("byteRef(B0)"), "BehaviorDeviation byte reference was changed");
+    }
+
+    private static void testClientKeyExchangeWireFields() throws Exception {
+        List<UserTerm> rsaPskSuites = TLSProfileValueNormalizer.toMaudeTerms("CipherSuites",
+                List.of(new UserTerm.Atom("TLS_RSA_PSK_WITH_AES_128_CBC_SHA")));
+        check("TLS-RSA-PSK-WITH-AES-128-CBC-SHA".equals(rsaPskSuites.get(0).source()),
+                "RSA-PSK TLSProfile suite did not normalize for scen generation");
+        Path dir = Files.createTempDirectory("mta-cke-byte-fields-");
+        Path profile = writeOrdinaryProfile(dir.resolve("profile.dsl"), "", "");
+        Path behavior = dir.resolve("behavior.dsl");
+        Files.writeString(behavior, """
+                BehaviorDeviationSpecification:
+                  - BehaviorId: shortRsaCiphertext
+                    Conditions: event = send
+                    Modifications: setM(encryptedPreMasterSecret, invalidByte("00"))
+                  - BehaviorId: nulPskIdentity
+                    Conditions: event = send
+                    Modifications: setM(pskIdentity, invalidByte("616c6963650061646d696e"))
+                """);
+        GeneratedTestModuleSpec spec = new GeneratedTestModuleSpec();
+        spec.setTlsProfiles(new TLSProfileLoader().loadTLSProfiles(profile));
+        spec.setBehaviorDeviationSpecification(new BehaviorSpecLoader()
+                .loadBehaviorDeviationSpecification(behavior));
+        ByteReferenceRegistry registry = ByteReferenceRegistry.lower(spec);
+        check(registry.entries().size() == 2, "both CKE wire values need separate byte bindings");
+        assertBytes(new byte[] {0}, registry.resolve("B0", true));
+        assertBytes(new byte[] {'a', 'l', 'i', 'c', 'e', 0, 'a', 'd', 'm', 'i', 'n'},
+                registry.resolve("B1", true));
+        expectIllegal(() -> registry.resolve("B0", false));
+
+        String rendered = new BehaviorDeviationSpecificationRenderer()
+                .render(spec.getBehaviorDeviationSpecification());
+        check(rendered.contains("setM(#encryptedPreMasterSecret, mv[invalidByteRef(B0)])"),
+                "encrypted RSA ciphertext was not rendered as its own wire field");
+        check(rendered.contains("setM(#pskIdentity, mv[invalidByteRef(B1)])"),
+                "RSA-PSK identity was not rendered as its own wire field");
+        check(!rendered.contains("#clientPMSParam") && !rendered.contains("616c6963650061646d696e"),
+                "CKE wire fields were conflated with the premaster secret or leaked bytes");
+
+        BehaviorDeviationSpecification aliases = new BehaviorSpecLoader()
+                .loadBehaviorDeviationSpecificationFromString("""
+                        BehaviorDeviationSpecification:
+                          - BehaviorId: ckeFieldAliases
+                            Conditions: event = send
+                            Modifications: setM(encrypted-pre-master-secret, invalidByte("00")) and setM(psk-identity, invalidByte("616c6963650061646d696e"))
+                        """);
+        GeneratedTestModuleSpec aliasSpec = new GeneratedTestModuleSpec();
+        aliasSpec.setTlsProfiles(new TLSProfileLoader().loadTLSProfiles(profile));
+        aliasSpec.setBehaviorDeviationSpecification(aliases);
+        ByteReferenceRegistry.lower(aliasSpec);
+        String aliasRendered = new BehaviorDeviationSpecificationRenderer()
+                .render(aliasSpec.getBehaviorDeviationSpecification());
+        check(aliasRendered.contains("setM(#encryptedPreMasterSecret, mv[invalidByteRef(B0)])")
+                        && aliasRendered.contains("setM(#pskIdentity, mv[invalidByteRef(B1)])"),
+                "scen selector spellings must map to the same distinct message fields");
+    }
+
+    private static void testExternalPskKeyAndWireIdentity() throws Exception {
+        Path dir = Files.createTempDirectory("mta-rsa-psk-byte-refs-");
+        Path profile = writeOrdinaryProfile(dir.resolve("profile.dsl"),
+                "    ExternalPSKKey: byte(\"01020304\")\n", "");
+        Path behavior = dir.resolve("behavior.dsl");
+        Files.writeString(behavior, """
+                BehaviorDeviationSpecification:
+                  - BehaviorId: nulPskIdentity
+                    Conditions: event = send
+                    Modifications: setM(pskIdentity, invalidByte("616c6963650061646d696e"))
+                """);
+        String scen = "v[5] := buildClientKeyExchange(N1 . CI, c[client-key-exchange], "
+                + "v[1], v[2], byteRef(B0), invalidByteRef(B1));\n";
+        ByteReferenceRegistry registry = ByteReferenceRegistry.forScenario(
+                scen, profile, behavior, null);
+        assertBytes(new byte[] {1, 2, 3, 4}, registry.resolve("B0", false));
+        assertBytes(new byte[] {'a', 'l', 'i', 'c', 'e', 0, 'a', 'd', 'm', 'i', 'n'},
+                registry.resolve("B1", true));
+        expectIllegal(() -> registry.resolve("B0", true));
+        expectIllegal(() -> registry.resolve("B1", false));
     }
 
     private static void testExpandedIdsAndOpaqueModule() throws Exception {

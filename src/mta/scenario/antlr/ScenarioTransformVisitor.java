@@ -165,6 +165,21 @@ public class ScenarioTransformVisitor extends ScenarioBaseVisitor<String> {
         return "session.byteRef(" + javaStringLiteral(ctx.BYTE_REF_ID().getText()) + ", " + invalid + ")";
     }
 
+    @Override
+    public String visitClient_key_exchange_field_constant(
+            ScenarioParser.Client_key_exchange_field_constantContext ctx) {
+        return switch (ctx.getText()) {
+            case "encrypted-pre-master-secret" ->
+                    ClientKeyExchangeField.class.getSimpleName() + "."
+                            + ClientKeyExchangeField.ENCRYPTED_PREMASTER_SECRET.name();
+            case "psk-identity" ->
+                    ClientKeyExchangeField.class.getSimpleName() + "."
+                            + ClientKeyExchangeField.PSK_IDENTITY.name();
+            default -> throw new IllegalArgumentException(
+                    "Unknown ClientKeyExchange field: " + ctx.getText());
+        };
+    }
+
     private String tidLiteral(String rawTid) {
         return javaStringLiteral(rawTid.trim().replaceAll("\\s*\\.\\s*", " . "));
     }
@@ -361,6 +376,7 @@ public class ScenarioTransformVisitor extends ScenarioBaseVisitor<String> {
             case "TLS-DH-anon-WITH-AES-128-CBC-SHA": return CipherSuite.title() + "."            + CipherSuite.TLS_DH_anon_WITH_AES_128_CBC_SHA.name();
             case "TLS-RSA-WITH-AES-256-CBC-SHA": return CipherSuite.title() + "."                + CipherSuite.TLS_RSA_WITH_AES_256_CBC_SHA.name();
             case "TLS-RSA-WITH-AES-128-CBC-SHA": return CipherSuite.title() + "."                + CipherSuite.TLS_RSA_WITH_AES_128_CBC_SHA.name();
+            case "TLS-RSA-PSK-WITH-AES-128-CBC-SHA": return CipherSuite.title() + "."            + CipherSuite.TLS_RSA_PSK_WITH_AES_128_CBC_SHA.name();
             case "TLS-RSA-WITH-NULL-MD5": return CipherSuite.title() + "."                       + CipherSuite.TLS_RSA_WITH_NULL_MD5.name();
             case "TLS-RSA-WITH-NULL-SHA": return CipherSuite.title() + "."                       + CipherSuite.TLS_RSA_WITH_NULL_SHA.name();
             case "TLS-PSK-WITH-AES-256-CBC-SHA": return CipherSuite.title() + "."                + CipherSuite.TLS_PSK_WITH_AES_256_CBC_SHA.name();

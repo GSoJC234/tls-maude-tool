@@ -95,6 +95,7 @@ public final class TLSProfileValueNormalizer {
             "TLS_DH_anon_WITH_AES_128_CBC_SHA",
             "TLS_RSA_WITH_AES_256_CBC_SHA",
             "TLS_RSA_WITH_AES_128_CBC_SHA",
+            "TLS_RSA_PSK_WITH_AES_128_CBC_SHA",
             "TLS_RSA_WITH_NULL_MD5",
             "TLS_RSA_WITH_NULL_SHA",
             "TLS_PSK_WITH_AES_256_CBC_SHA",

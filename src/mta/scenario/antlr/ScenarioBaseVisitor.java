@@ -139,6 +139,13 @@ public class ScenarioBaseVisitor<T> extends AbstractParseTreeVisitor<T> implemen
 	 * <p>The default implementation returns the result of calling
 	 * {@link #visitChildren} on {@code ctx}.</p>
 	 */
+	@Override public T visitClient_key_exchange_field_constant(ScenarioParser.Client_key_exchange_field_constantContext ctx) { return visitChildren(ctx); }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation returns the result of calling
+	 * {@link #visitChildren} on {@code ctx}.</p>
+	 */
 	@Override public T visitPadding_pattern_constant(ScenarioParser.Padding_pattern_constantContext ctx) { return visitChildren(ctx); }
 	/**
 	 * {@inheritDoc}

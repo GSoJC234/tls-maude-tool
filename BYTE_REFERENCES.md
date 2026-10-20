@@ -50,6 +50,28 @@ key, or other workflow handle is semantic state rather than a directly encoded
 field; use the existing typed scen value in those positions. The older
 `bytes(...)` scen function remains available.
 
+For RSA ClientKeyExchange, the four-argument builder keeps its existing behavior.
+A fifth argument supplies exact encrypted-premaster-secret bytes on the wire;
+the local 48-byte premaster secret is still the fourth argument. For RSA-PSK,
+the six-argument positional form instead takes the External PSK key and the
+wire PSK identity after the four existing arguments:
+
+```text
+buildClientKeyExchange(N1 . CI, c[client-key-exchange], v[1], v[2], invalidByteRef(B0))
+buildClientKeyExchange(N1 . CI, c[client-key-exchange], v[1], v[2], byteRef(B0), invalidByteRef(B1))
+```
+
+In the second line, `B0` can come from `ExternalPSKKey: byte("...")` in
+TLSProfile and `B1` from a BehaviorDeviation
+`setM(pskIdentity, invalidByte("..."))`.
+The RSA ciphertext is generated normally; `B0` contributes to the RSA-PSK
+premaster secret and `B1` is serialized as the PSK identity. The existing
+six-argument `(field, value)` form also remains accepted. These positional
+forms are scen execution contracts; the current formal model does not yet
+generate them. At present, `ExternalPSKKey` is a profile byte-reference source,
+not an instruction to configure the target TLS library; the peer must use the
+matching PSK through its own configuration.
+
 TLSProfile control metadata such as `TLSRole`, `TestRole`, endpoint ports, and
 boolean flags still needs a concrete value to choose execution/model branches.
 The byte-reference mechanism is intended for message value fields, not

@@ -92,6 +92,11 @@ maude_constant:
       alert_constant | protocol_type_constant | protocol_version_constant | handshake_type_constant | ciphersuite_constant | certificate_type_constant
     | compression_constant | signature_and_hash_algorithm_constant | named_group_constant | psk_key_exchange_mode | msg_size_constant | curve_type_constant | padding_pattern_constant | number_constant | 'true' | 'false' | session_id_constant | session_id_size_constant | oid_filter_constant | ocsp_response_constant
     | byte_reference
+    | client_key_exchange_field_constant
+    ;
+
+client_key_exchange_field_constant:
+    ENCRYPTED_PRE_MASTER_SECRET | PSK_IDENTITY
     ;
 
 padding_pattern_constant:
@@ -132,7 +137,7 @@ handshake_type_constant:
 ciphersuite_constant:
     'TLS-DHE-RSA-WITH-3DES-EDE-CBC-SHA' | 'TLS-DHE-RSA-WITH-AES-256-CBC-SHA' | 'TLS-DHE-RSA-WITH-AES-128-CBC-SHA'
     | 'TLS-DH-anon-WITH-AES-128-CBC-SHA' | 'TLS-RSA-WITH-AES-256-CBC-SHA' | 'TLS-RSA-WITH-AES-128-CBC-SHA'
-    | 'TLS-RSA-WITH-NULL-MD5' | 'TLS-RSA-WITH-NULL-SHA' | 'TLS-PSK-WITH-AES-256-CBC-SHA' | 'TLS-PSK-WITH-AES-128-CBC-SHA256'
+    | 'TLS-RSA-WITH-NULL-MD5' | 'TLS-RSA-WITH-NULL-SHA' | TLS_RSA_PSK_WITH_AES_128_CBC_SHA | 'TLS-PSK-WITH-AES-256-CBC-SHA' | 'TLS-PSK-WITH-AES-128-CBC-SHA256'
     | 'TLS-PSK-WITH-AES-256-CBC-SHA384' | 'TLS-PSK-WITH-AES-128-CBC-SHA' | 'TLS-PSK-WITH-NULL-SHA256' | 'TLS-PSK-WITH-NULL-SHA384'
     | 'TLS-PSK-WITH-NULL-SHA' | 'TLS-ECDHE-RSA-WITH-AES-256-CBC-SHA' | 'TLS-ECDHE-RSA-WITH-AES-128-CBC-SHA' | 'TLS-ECDHE-ECDSA-WITH-AES-256-CBC-SHA'
     | 'TLS-ECDHE-ECDSA-WITH-AES-128-CBC-SHA' | 'TLS-ECDHE-RSA-WITH-RC4-128-SHA' | 'TLS-ECDHE-ECDSA-WITH-RC4-128-SHA'
@@ -266,3 +271,6 @@ HEARTBEAT_CONTENT_TYPE: 'heartbeat';
 BYTE_REF: 'byteRef';
 INVALID_BYTE_REF: 'invalidByteRef';
 BYTE_REF_ID: 'B' [0-9]+;
+ENCRYPTED_PRE_MASTER_SECRET: 'encrypted-pre-master-secret';
+PSK_IDENTITY: 'psk-identity';
+TLS_RSA_PSK_WITH_AES_128_CBC_SHA: 'TLS-RSA-PSK-WITH-AES-128-CBC-SHA';

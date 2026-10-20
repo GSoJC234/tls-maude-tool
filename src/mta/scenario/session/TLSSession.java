@@ -763,6 +763,14 @@ public class TLSSession implements Protocol {
     }
 
     @Override
+    public Variable constant(ClientKeyExchangeField field) {
+        if (field == null) {
+            throw new IllegalArgumentException("ClientKeyExchange field must not be null");
+        }
+        return new ConstantVariable<>(List.of(field));
+    }
+
+    @Override
     public Variable constant(mta.maude.constant.AlertLevel level) {
         List<AlertLevel> container = new ArrayList<>();
         container.add(level.transform());
@@ -1530,6 +1538,49 @@ public class TLSSession implements Protocol {
     @Override
     public Variable buildClientKeyExchange(String alias, Variable handshake_type,
                                            Variable public_key, Variable pre_master_secret) {
+        return buildClientKeyExchangeInternal(alias, handshake_type, public_key,
+                pre_master_secret, null, null, null);
+    }
+
+    @Override
+    public Variable buildClientKeyExchange(String alias, Variable handshake_type,
+                                           Variable public_key, Variable pre_master_secret,
+                                           Variable encrypted_pre_master_secret) {
+        if (encrypted_pre_master_secret == null) {
+            throw new IllegalArgumentException("Encrypted premaster secret override is missing");
+        }
+        return buildClientKeyExchangeInternal(alias, handshake_type, public_key,
+                pre_master_secret, encrypted_pre_master_secret, null, null);
+    }
+
+    @Override
+    public Variable buildClientKeyExchange(String alias, Variable handshake_type,
+                                           Variable public_key, Variable pre_master_secret,
+                                           Variable psk_key_or_field,
+                                           Variable psk_identity_or_value) {
+        if (psk_key_or_field == null || psk_identity_or_value == null) {
+            throw new IllegalArgumentException("ClientKeyExchange byte inputs are missing");
+        }
+        List<?> firstValues = psk_key_or_field.getValue();
+        if (firstValues != null && firstValues.size() == 1
+                && firstValues.get(0) instanceof ClientKeyExchangeField field) {
+            return switch (field) {
+                case ENCRYPTED_PREMASTER_SECRET -> buildClientKeyExchangeInternal(alias,
+                        handshake_type, public_key, pre_master_secret,
+                        psk_identity_or_value, null, null);
+                case PSK_IDENTITY -> buildClientKeyExchangeInternal(alias,
+                        handshake_type, public_key, pre_master_secret,
+                        null, null, psk_identity_or_value);
+            };
+        }
+        return buildClientKeyExchangeInternal(alias, handshake_type, public_key,
+                pre_master_secret, null, psk_key_or_field, psk_identity_or_value);
+    }
+
+    private Variable buildClientKeyExchangeInternal(String alias, Variable handshake_type,
+                                                     Variable public_key, Variable pre_master_secret,
+                                                     Variable encrypted_pre_master_secret,
+                                                     Variable psk_key, Variable psk_identity) {
         List<ProtocolMessage> container = new ArrayList<>();
 
         BuildRSAClientKeyExchangeAction action =
@@ -1537,6 +1588,15 @@ public class TLSSession implements Protocol {
         action.setHandshakeTypeContainer(handshake_type.getValue());
         action.setPublicKeyContainer((List<PublicKeyContent>) public_key.getValue());
         action.setPreMasterSecretContainer((List<byte[]>) pre_master_secret.getValue());
+        if (encrypted_pre_master_secret != null) {
+            action.setEncryptedPreMasterSecret(encrypted_pre_master_secret.getValue());
+        }
+        if (psk_key != null) {
+            action.setPskKey(psk_key.getValue());
+        }
+        if (psk_identity != null) {
+            action.setPskIdentity(psk_identity.getValue());
+        }
         trace.addTlsAction(action);
 
         return new ProtocolMessageVariable(container);

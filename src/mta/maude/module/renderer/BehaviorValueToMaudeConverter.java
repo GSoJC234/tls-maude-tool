@@ -697,6 +697,12 @@ final class BehaviorValueToMaudeConverter {
         putField(fields, "compressionsLen", "compressionsLen", "compressions-len");
         putField(fields, "serverKeyExchange", "serverkeyExchange", "serverkeyExchange", "server-key-exchange");
         putField(fields, "clientPMSParam", "clientPMSParam", "client-pms-param");
+        // These are distinct ClientKeyExchange wire fields. clientPMSParam models the
+        // premaster secret and must not be used for the encrypted RSA ciphertext.
+        putField(fields, "encryptedPreMasterSecret", "encryptedPreMasterSecret",
+                "encrypted-pre-master-secret", "encrypted-premaster-secret",
+                "encryptedPMS", "encrypted-pms");
+        putField(fields, "pskIdentity", "pskIdentity", "psk-identity");
         putField(fields, "clientDHParam", "clientDHParam", "client-dh-param");
         putField(fields, "clientECDHParam", "clientECDHParam", "client-ecdh-param");
         putField(fields, "certificateList", "certificate-list", "certificate-list");
