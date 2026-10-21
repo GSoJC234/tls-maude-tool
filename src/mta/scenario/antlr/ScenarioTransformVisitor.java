@@ -383,6 +383,7 @@ public class ScenarioTransformVisitor extends ScenarioBaseVisitor<String> {
             case "TLS-PSK-WITH-AES-128-CBC-SHA256": return CipherSuite.title() + "."             + CipherSuite.TLS_PSK_WITH_AES_128_CBC_SHA256.name();
             case "TLS-PSK-WITH-AES-256-CBC-SHA384": return CipherSuite.title() + "."             + CipherSuite.TLS_PSK_WITH_AES_256_CBC_SHA384.name();
             case "TLS-PSK-WITH-AES-128-CBC-SHA": return CipherSuite.title() + "."                + CipherSuite.TLS_PSK_WITH_AES_128_CBC_SHA.name();
+            case "TLS-PSK-WITH-CHACHA20-POLY1305-SHA256": return CipherSuite.title() + "." + CipherSuite.TLS_PSK_WITH_CHACHA20_POLY1305_SHA256.name();
             case "TLS-PSK-WITH-NULL-SHA256": return CipherSuite.title() + "."                    + CipherSuite.TLS_PSK_WITH_NULL_SHA256.name();
             case "TLS-PSK-WITH-NULL-SHA384": return CipherSuite.title() + "."                    + CipherSuite.TLS_PSK_WITH_NULL_SHA384.name();
             case "TLS-PSK-WITH-NULL-SHA": return CipherSuite.title() + "."                       + CipherSuite.TLS_PSK_WITH_NULL_SHA.name();
@@ -471,13 +472,15 @@ public class ScenarioTransformVisitor extends ScenarioBaseVisitor<String> {
     @Override
     public String visitSignature_and_hash_algorithm_constant(ScenarioParser.Signature_and_hash_algorithm_constantContext ctx) {
         switch (ctx.getText()) {
-            case "{anon,sha}": return SignatureAlgorithm.title() + "." + SignatureAlgorithm.ANON_SHA.name();
+            case "{anon,sha}":
+            case "{anon,sha1}": return SignatureAlgorithm.title() + "." + SignatureAlgorithm.ANON_SHA.name();
             case "{anon,sha224}": return SignatureAlgorithm.title() + "." + SignatureAlgorithm.ANON_SHA224.name();
             case "{anon,sha256}": return SignatureAlgorithm.title() + "." + SignatureAlgorithm.ANON_SHA256.name();
             case "{anon,sha384}": return SignatureAlgorithm.title() + "." + SignatureAlgorithm.ANON_SHA384.name();
             case "{anon,sha512}": return SignatureAlgorithm.title() + "." + SignatureAlgorithm.ANON_SHA512.name();
             case "{anon,md5}": return SignatureAlgorithm.title() + "." + SignatureAlgorithm.ANON_MD5.name();
-            case "{rsa,sha}": return SignatureAlgorithm.title() + "." + SignatureAlgorithm.RSA_SHA1.name();
+            case "{rsa,sha}":
+            case "{rsa,sha1}": return SignatureAlgorithm.title() + "." + SignatureAlgorithm.RSA_SHA1.name();
             case "{rsa,sha224}": return SignatureAlgorithm.title() + "." + SignatureAlgorithm.RSA_SHA224.name();
             case "{rsa,sha256}": return SignatureAlgorithm.title() + "." + SignatureAlgorithm.RSA_SHA256.name();
             case "{rsa,sha384}": return SignatureAlgorithm.title() + "." + SignatureAlgorithm.RSA_SHA384.name();
@@ -489,13 +492,15 @@ public class ScenarioTransformVisitor extends ScenarioBaseVisitor<String> {
             case "{rsa-pss-pss,sha256}": return SignatureAlgorithm.title() + "." + SignatureAlgorithm.RSA_PSS_PSS_SHA256.name();
             case "{rsa-pss-pss,sha384}": return SignatureAlgorithm.title() + "." + SignatureAlgorithm.RSA_PSS_PSS_SHA384.name();
             case "{rsa-pss-pss,sha512}": return SignatureAlgorithm.title() + "." + SignatureAlgorithm.RSA_PSS_PSS_SHA512.name();
-            case "{ecdsa,sha}": return SignatureAlgorithm.title() + "." + SignatureAlgorithm.ECDSA_SHA1.name();
+            case "{ecdsa,sha}":
+            case "{ecdsa,sha1}": return SignatureAlgorithm.title() + "." + SignatureAlgorithm.ECDSA_SHA1.name();
             case "{ecdsa,sha224}": return SignatureAlgorithm.title() + "." + SignatureAlgorithm.ECDSA_SHA224.name();
             case "{ecdsa,sha256}": return SignatureAlgorithm.title() + "." + SignatureAlgorithm.ECDSA_SHA256.name();
             case "{ecdsa,sha384}": return SignatureAlgorithm.title() + "." + SignatureAlgorithm.ECDSA_SHA384.name();
             case "{ecdsa,sha512}": return SignatureAlgorithm.title() + "." + SignatureAlgorithm.ECDSA_SHA512.name();
             case "{ecdsa,md5}": return SignatureAlgorithm.title() + "." + SignatureAlgorithm.ECDSA_MD5.name();
-            case "{dsa,sha}": return SignatureAlgorithm.title() + "." + SignatureAlgorithm.DSA_SHA1.name();
+            case "{dsa,sha}":
+            case "{dsa,sha1}": return SignatureAlgorithm.title() + "." + SignatureAlgorithm.DSA_SHA1.name();
             case "{dsa,sha224}": return SignatureAlgorithm.title() + "." + SignatureAlgorithm.DSA_SHA224.name();
             case "{dsa,sha256}": return SignatureAlgorithm.title() + "." + SignatureAlgorithm.DSA_SHA256.name();
             case "{dsa,sha384}": return SignatureAlgorithm.title() + "." + SignatureAlgorithm.DSA_SHA384.name();

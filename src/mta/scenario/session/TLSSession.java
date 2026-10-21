@@ -293,6 +293,18 @@ public class TLSSession implements Protocol {
     }
 
     @Override
+    public Variable encrypt(String alias, Variable message, Variable tls13InnerPlaintext) {
+        MessageVariable messageVariable = (MessageVariable) message;
+
+        EncryptAction action = new EncryptAction(alias);
+        action.setRecord((List<Record>) messageVariable.getRecordMessages());
+        action.setTls13InnerPlaintextOverride((List<byte[]>) tls13InnerPlaintext.getValue());
+        trace.addTlsAction(action);
+
+        return messageVariable;
+    }
+
+    @Override
     public Variable encrypt(Variable message, Variable key) {
         MessageVariable messageVariable = (MessageVariable) message;
 
@@ -1339,18 +1351,35 @@ public class TLSSession implements Protocol {
     }
 
     @Override
-    public Variable buildRecord(String alias, Variable content_type, Variable record_version, Variable record_len, Variable message) {
+    public Variable buildRecord(String alias, Variable content_type, Variable record_version, Variable record_len, Variable... messages) {
         List<Record> container = new ArrayList<>();
+        List<List<ProtocolMessage>> messageSources = new ArrayList<>();
+        for (Variable message : messages) {
+            messageSources.add((List<ProtocolMessage>) message.getValue());
+        }
+        List<ProtocolMessage> protocolMessages = messageSources.size() == 1
+                ? messageSources.get(0) : new ArrayList<>();
 
         BuildRecordAction action = new BuildRecordAction(alias, container);
         action.setProtocolMessageType(content_type.getValue());
         action.setProtocolVersion(record_version.getValue());
         action.setProtocolMessageLength(record_len.getValue());
-        action.setProtocolMessage((List<ProtocolMessage>) message.getValue());
+        action.setProtocolMessage(protocolMessages);
+        if (messageSources.size() > 1) {
+            action.setProtocolMessageSources(messageSources);
+        }
 
         trace.addTlsAction(action);
 
-        return new MessageVariable(container, (List<ProtocolMessage>) message.getValue());
+        return new MessageVariable(container, protocolMessages);
+    }
+
+    @Override
+    public Variable splitHandshakeRecord(String alias, Variable record, int splitOffset) {
+        MessageVariable message = (MessageVariable) record;
+        trace.addTlsAction(new SplitHandshakeRecordAction(
+                alias, message.getRecordMessages(), splitOffset));
+        return message;
     }
     @Override
     public Variable buildClientHello_old(String alias, Variable handshake_type, Variable versions, Variable ciphers_len, Variable ciphers, Variable random, Variable sessionIdLen, Variable sessionId, Variable compression_len, Variable methods){
@@ -1958,6 +1987,30 @@ public class TLSSession implements Protocol {
     public void addCKSExtension(String alias, Variable extension_len, Variable handshake_message) {
         AddCKSAction action = new AddCKSAction(alias, (List<ProtocolMessage>) handshake_message.getValue());
         action.setExtensionLen(extension_len.getValue());
+        trace.addTlsAction(action);
+    }
+
+    @Override
+    public void addSessionTicketExtension(String alias, Variable extension_len,
+            Variable handshake_message) {
+        addFixedTypeExtension(alias, extension_len, handshake_message,
+                ExtensionType.SESSION_TICKET, List.of());
+    }
+
+    @Override
+    public void addECHExtension(String alias, Variable extension_len,
+            Variable handshake_message, Variable extension_data) {
+        addFixedTypeExtension(alias, extension_len, handshake_message,
+                ExtensionType.ENCRYPTED_CLIENT_HELLO, extension_data.getValue());
+    }
+
+    private void addFixedTypeExtension(String alias, Variable extension_len,
+            Variable handshake_message, ExtensionType extensionType, List<?> extensionData) {
+        AddRawExtensionAction action = new AddRawExtensionAction(alias,
+                (List<ProtocolMessage>) handshake_message.getValue());
+        action.setExtensionLen(extension_len.getValue());
+        action.setExtensionTypeValues(List.of(extensionType.getValue()));
+        action.setExtensionDataValues(extensionData);
         trace.addTlsAction(action);
     }
 

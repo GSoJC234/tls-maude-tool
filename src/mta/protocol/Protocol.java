@@ -12,6 +12,8 @@ public interface Protocol {
     void echoApplicationData(String alias);
     void checkConnection(String alias);
     Variable encrypt(String alias, Variable message);
+    /** Encrypt a record using the exact TLS 1.3 inner plaintext supplied by a byte reference. */
+    Variable encrypt(String alias, Variable message, Variable tls13InnerPlaintext);
     Variable encrypt(Variable message, Variable key);
     Variable decrypt(String alias, Variable message);
     Variable decrypt(Variable message, Variable key);
@@ -87,7 +89,9 @@ public interface Protocol {
     Variable calculateMasterSecret(String clientAlias, String serverAlias, Variable preMasterSecret, Variable clientRandom, Variable serverRandom);
 
 
-    Variable buildRecord(String alias, Variable content_type, Variable record_version, Variable record_len, Variable message);
+    Variable buildRecord(String alias, Variable content_type, Variable record_version, Variable record_len, Variable... messages);
+    /** Splits a serialized plaintext handshake record at a fragment-byte offset. */
+    Variable splitHandshakeRecord(String alias, Variable record, int splitOffset);
     Variable buildClientHello_old(String alias, Variable handshake_type, Variable versions, Variable ciphers_len, Variable ciphers, Variable random, Variable sessionIdLen, Variable sessionId, Variable compression_len, Variable methods);
     Variable buildClientHello(String alias, Variable handshake_type, Variable versions, Variable ciphers_len, Variable ciphers, Variable random, Variable sessionId, Variable sessionIdSize, Variable compression_len, Variable methods);
     Variable buildServerHello(String alias, Variable handshake_type, Variable version, Variable suite, Variable random, Variable session_len, Variable sessionId, Variable compression);
@@ -145,6 +149,11 @@ public interface Protocol {
     void addPostHandshakeAuthExtension(String alias, Variable extension_len, Variable handshake_message);
     void addRenegotiationInfoExtension(String alias, Variable extension_len, Variable handshake_message);
     void addCKSExtension(String alias, Variable extension_len, Variable handshake_message);
+    /** Adds an empty TLS 1.2 session_ticket acknowledgment. */
+    void addSessionTicketExtension(String alias, Variable extension_len, Variable handshake_message);
+    /** Adds the fixed-type ECH extension with caller-supplied body bytes. */
+    void addECHExtension(String alias, Variable extension_len, Variable handshake_message,
+                         Variable extension_data);
     void addPaddingExtension(String alias, Variable padding_length, Variable padding_pattern,
                              Variable handshake_message);
     void addHeartbeatExtension(String alias, Variable heartbeatMode, Variable handshakeMessage);

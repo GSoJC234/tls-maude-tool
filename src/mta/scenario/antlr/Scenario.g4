@@ -69,11 +69,11 @@ function_name:
     | 'updateContext' | 'send' | 'recv' | 'buildClientHello' | BUILD_CLIENT_HELLO_OLD | 'buildServerHello' | 'buildEncryptedExtension' | 'buildECDHEServerKeyExchange' | 'buildECDHClientKeyExchange'
     | 'echoApplicationData' | BUILD_EARLY_DATA
     | 'buildCertificate' | 'buildCertificateVerify' | 'buildCertificateRequest' | 'buildChangeCipherSpec' | BUILD_HEARTBEAT | 'buildFinished' | 'buildAlert' | 'buildNewSessionTicket' | 'buildServerHelloDone'
-    | 'buildRecord' | 'genCertificatePrivateKey' | 'getCertificate' | 'changeCertificate' | 'reEncryptRSAClientKeyExchange'
+    | 'buildRecord' | 'splitHandshakeRecord' | 'genCertificatePrivateKey' | 'getCertificate' | 'changeCertificate' | 'reEncryptRSAClientKeyExchange'
     | BUILD_CLIENT_KEY_EXCHANGE | GENERATE_PRE_MASTER_SECRET
     | 'buildInvalidPaddingRSAClientKeyExchange' | 'changeVerifyData' | 'encrypt' | 'decrypt' | 'generateRandom' | BYTES | REPEAT_BYTE | 'close'
     | 'generateTicket' | 'generatePSK' | 'setUpPSK' | SET_TICKET_AGE_MILLIS | 'generateEmptyCertificate' | 'generateVerifyData'
-    | 'addRenegotiationInfoExtension' | 'addCKSExtension' | BUILD_APPLICATION_DATA | ADD_OID_FILTERS_EXTENSION
+    | 'addRenegotiationInfoExtension' | 'addCKSExtension' | 'addSessionTicketExtension' | 'addECHExtension' | BUILD_APPLICATION_DATA | ADD_OID_FILTERS_EXTENSION
     ;
 
 maude_constant_list:
@@ -138,7 +138,7 @@ ciphersuite_constant:
     'TLS-DHE-RSA-WITH-3DES-EDE-CBC-SHA' | 'TLS-DHE-RSA-WITH-AES-256-CBC-SHA' | 'TLS-DHE-RSA-WITH-AES-128-CBC-SHA'
     | 'TLS-DH-anon-WITH-AES-128-CBC-SHA' | 'TLS-RSA-WITH-AES-256-CBC-SHA' | 'TLS-RSA-WITH-AES-128-CBC-SHA'
     | 'TLS-RSA-WITH-NULL-MD5' | 'TLS-RSA-WITH-NULL-SHA' | TLS_RSA_PSK_WITH_AES_128_CBC_SHA | 'TLS-PSK-WITH-AES-256-CBC-SHA' | 'TLS-PSK-WITH-AES-128-CBC-SHA256'
-    | 'TLS-PSK-WITH-AES-256-CBC-SHA384' | 'TLS-PSK-WITH-AES-128-CBC-SHA' | 'TLS-PSK-WITH-NULL-SHA256' | 'TLS-PSK-WITH-NULL-SHA384'
+    | 'TLS-PSK-WITH-AES-256-CBC-SHA384' | 'TLS-PSK-WITH-AES-128-CBC-SHA' | 'TLS-PSK-WITH-CHACHA20-POLY1305-SHA256' | 'TLS-PSK-WITH-NULL-SHA256' | 'TLS-PSK-WITH-NULL-SHA384'
     | 'TLS-PSK-WITH-NULL-SHA' | 'TLS-ECDHE-RSA-WITH-AES-256-CBC-SHA' | 'TLS-ECDHE-RSA-WITH-AES-128-CBC-SHA' | 'TLS-ECDHE-ECDSA-WITH-AES-256-CBC-SHA'
     | 'TLS-ECDHE-ECDSA-WITH-AES-128-CBC-SHA' | 'TLS-ECDHE-RSA-WITH-RC4-128-SHA' | 'TLS-ECDHE-ECDSA-WITH-RC4-128-SHA'
     | 'TLS-ECDHE-RSA-WITH-3DES-EDE-CBC-SHA' | 'TLS-ECDHE-ECDSA-WITH-3DES-EDE-CBC-SHA' | 'TLS-ECDHE-RSA-WITH-AES-128-CBC-SHA256'
@@ -173,7 +173,7 @@ signature_constant:
     ;
 
 hash_constant:
-    'sha' | 'sha224' | 'sha256' | 'sha384' | 'sha512' | 'md5'
+    'sha' | SHA1 | 'sha224' | 'sha256' | 'sha384' | 'sha512' | 'md5'
     ;
 
 named_group_constant:
@@ -274,3 +274,4 @@ BYTE_REF_ID: 'B' [0-9]+;
 ENCRYPTED_PRE_MASTER_SECRET: 'encrypted-pre-master-secret';
 PSK_IDENTITY: 'psk-identity';
 TLS_RSA_PSK_WITH_AES_128_CBC_SHA: 'TLS-RSA-PSK-WITH-AES-128-CBC-SHA';
+SHA1: 'sha1';

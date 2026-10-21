@@ -14,6 +14,7 @@ public enum CipherSuite {
     TLS_PSK_WITH_AES_128_CBC_SHA256,
     TLS_PSK_WITH_AES_256_CBC_SHA384,
     TLS_PSK_WITH_AES_128_CBC_SHA,
+    TLS_PSK_WITH_CHACHA20_POLY1305_SHA256,
     TLS_PSK_WITH_NULL_SHA256,
     TLS_PSK_WITH_NULL_SHA384,
     TLS_PSK_WITH_NULL_SHA,
@@ -126,6 +127,8 @@ public enum CipherSuite {
                     de.rub.nds.tlsattacker.core.constants.CipherSuite.TLS_PSK_WITH_AES_256_CBC_SHA384;
             case TLS_PSK_WITH_AES_128_CBC_SHA ->
                     de.rub.nds.tlsattacker.core.constants.CipherSuite.TLS_PSK_WITH_AES_128_CBC_SHA;
+            case TLS_PSK_WITH_CHACHA20_POLY1305_SHA256 ->
+                    de.rub.nds.tlsattacker.core.constants.CipherSuite.TLS_PSK_WITH_CHACHA20_POLY1305_SHA256;
             case TLS_PSK_WITH_NULL_SHA256 -> de.rub.nds.tlsattacker.core.constants.CipherSuite.TLS_PSK_WITH_NULL_SHA256;
             case TLS_PSK_WITH_NULL_SHA384 -> de.rub.nds.tlsattacker.core.constants.CipherSuite.TLS_PSK_WITH_NULL_SHA384;
             case TLS_PSK_WITH_NULL_SHA -> de.rub.nds.tlsattacker.core.constants.CipherSuite.TLS_PSK_WITH_NULL_SHA;
@@ -277,6 +280,7 @@ public enum CipherSuite {
             case TLS_PSK_WITH_AES_128_CBC_SHA256 -> "TLS-PSK-WITH-AES-128-CBC-SHA256";
             case TLS_PSK_WITH_AES_256_CBC_SHA384 -> "TLS-PSK-WITH-AES-256-CBC-SHA384";
             case TLS_PSK_WITH_AES_128_CBC_SHA -> "TLS-PSK-WITH-AES-128-CBC-SHA";
+            case TLS_PSK_WITH_CHACHA20_POLY1305_SHA256 -> "TLS-PSK-WITH-CHACHA20-POLY1305-SHA256";
             case TLS_PSK_WITH_NULL_SHA256 -> "TLS-PSK-WITH-NULL-SHA256";
             case TLS_PSK_WITH_NULL_SHA384 -> "TLS-PSK-WITH-NULL-SHA384";
             case TLS_PSK_WITH_NULL_SHA -> "TLS-PSK-WITH-NULL-SHA";
