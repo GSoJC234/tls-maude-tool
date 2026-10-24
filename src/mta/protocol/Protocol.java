@@ -11,6 +11,7 @@ public interface Protocol {
     void send(String alias, Variable msg);
     void echoApplicationData(String alias);
     void checkConnection(String alias);
+    void changeProtocolVersion(String alias, Variable version);
     Variable encrypt(String alias, Variable message);
     /** Encrypt a record using the exact TLS 1.3 inner plaintext supplied by a byte reference. */
     Variable encrypt(String alias, Variable message, Variable tls13InnerPlaintext);
@@ -30,6 +31,7 @@ public interface Protocol {
     Variable constant(CurveType curveType);
     Variable constant(MessageSize size);
     Variable constant(NamedGroup... groups);
+    Variable constant(ECPointFormat... formats);
     Variable constant(SignatureAlgorithm... signatureAlgorithms);
     Variable constant(AlertDescription description);
     Variable constant(SupportedVersion... supportedVersions);
@@ -71,6 +73,8 @@ public interface Protocol {
     Variable getCompressionMethod(Variable msg, int idx);
     Variable getAlertLevel(Variable msg);
     Variable getAlertDescription(Variable msg);
+    /** Returns whether an EncryptedExtensions message accepts TLS 1.3 early data. */
+    Variable getEarlyDataAccepted(Variable msg);
     Variable getSupportedVersion(Variable msg, int idx);
     Variable getAuthenticationAlgorithm(Variable msg, int idx);
     Variable getNamedGroup(Variable msg, int idx);
@@ -92,10 +96,16 @@ public interface Protocol {
     Variable buildRecord(String alias, Variable content_type, Variable record_version, Variable record_len, Variable... messages);
     /** Splits a serialized plaintext handshake record at a fragment-byte offset. */
     Variable splitHandshakeRecord(String alias, Variable record, int splitOffset);
+    /** Splits a serialized plaintext handshake record into records no larger than the payload limit. */
+    Variable fragmentHandshakeRecord(String alias, Variable record, int maxFragmentLength);
     Variable buildClientHello_old(String alias, Variable handshake_type, Variable versions, Variable ciphers_len, Variable ciphers, Variable random, Variable sessionIdLen, Variable sessionId, Variable compression_len, Variable methods);
     Variable buildClientHello(String alias, Variable handshake_type, Variable versions, Variable ciphers_len, Variable ciphers, Variable random, Variable sessionId, Variable sessionIdSize, Variable compression_len, Variable methods);
     Variable buildServerHello(String alias, Variable handshake_type, Variable version, Variable suite, Variable random, Variable session_len, Variable sessionId, Variable compression);
     Variable buildECDHEServerKeyExchange(String alias, Variable handshake_type, Variable curve_type, Variable named_curve, Variable ec_private, Variable signature_key);
+    /** Builds ECDHE ServerKeyExchange signed with the explicitly requested TLS 1.2 signature scheme. */
+    Variable buildECDHEServerKeyExchangeWithSignature(String alias, Variable handshake_type,
+            Variable curve_type, Variable named_curve, Variable ec_private,
+            Variable signature_key, Variable signature_algorithm);
     Variable buildServerHelloDone(String alias, Variable handshake_type);
     Variable buildECDHClientKeyExchange(String alias, Variable handshake_type, Variable ec_private);
     Variable buildClientKeyExchange(String alias, Variable handshake_type, Variable public_key,
@@ -142,6 +152,12 @@ public interface Protocol {
                                 Variable filters);
     void addSignatureAlgorithmCertExtension(String alias, Variable extension_len, Variable handshake_message, Variable algorithms);
     void addSupportedGroupExtension(String alias, Variable extension_len, Variable handshake_message, Variable supported_groups);
+    /** Adds the TLS EC Point Formats extension from raw bytes or typed point-format constants. */
+    void addECPointFormatsExtension(String alias, Variable extension_len,
+            Variable handshake_message, Variable point_formats);
+    /** Adds a standards-encoded TLS server_name extension for the supplied DNS hostname. */
+    void addServerNameIndicationExtension(String alias, Variable extension_len,
+            Variable handshake_message, String hostname);
     void addPSKExchangeModeExtension(String alias, Variable extension_len, Variable handshake_message, Variable psk_exchange_modes);
     void addCHPreSharedKeyExtension(String alias, Variable extension_len, Variable handshake_message, Variable ticket);
     void setCHPreSharedKeyBinder(String alias, Variable handshake_message, Variable binder);

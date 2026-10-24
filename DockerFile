@@ -17,15 +17,14 @@ COPY jar /app/jar
 COPY maude /app/maude
 COPY resources /app/resources
 COPY scripts/run-test.sh /app/scripts/run-test.sh
-COPY build/mta-dsl-overlay/maude-tls-attacker.jar /app/maude-tls-attacker.jar
-COPY build/mta-dsl-overlay/tls-attacker-lib /app/tls-attacker-lib
+COPY tls-maude-tool.jar /app/tls-maude-tool.jar
+COPY tls-attacker-lib /app/tls-attacker-lib
 
 RUN chmod +x /app/scripts/run-test.sh && \
     mkdir -p /work/generated /work/results /work/logs
 
-# docker-build.py compiles maude-tls-attacker against the supplied local
-# TLS-Attacker checkout and stages both local outputs under build/mta-dsl-overlay.
-ENV MTA_CLASSPATH=/app/maude-tls-attacker.jar:/app/jar/*:/app/tls-attacker-lib/*
+# tls-maude-tool.jar is compiled against the supplied local TLS-Attacker checkout.
+ENV MTA_CLASSPATH=/app/tls-maude-tool.jar:/app/jar/*:/app/tls-attacker-lib/*
 ENV MAUDE_LIB=/opt/maude
 
 ENTRYPOINT ["/app/scripts/run-test.sh"]

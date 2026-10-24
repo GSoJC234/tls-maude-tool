@@ -13,6 +13,7 @@ public enum NamedGroup {
     SECP256R1,
     SECP384R1,
     SECP521R1,
+    ECDH_X25519,
     FFDHE2048,
     FFDHE3072,
     FFDHE4096,
@@ -36,6 +37,7 @@ public enum NamedGroup {
             case SECP256R1 -> de.rub.nds.tlsattacker.core.constants.NamedGroup.SECP256R1;
             case SECP384R1 -> de.rub.nds.tlsattacker.core.constants.NamedGroup.SECP384R1;
             case SECP521R1 -> de.rub.nds.tlsattacker.core.constants.NamedGroup.SECP521R1;
+            case ECDH_X25519 -> de.rub.nds.tlsattacker.core.constants.NamedGroup.ECDH_X25519;
             case FFDHE2048 -> de.rub.nds.tlsattacker.core.constants.NamedGroup.FFDHE2048;
             case FFDHE3072 -> de.rub.nds.tlsattacker.core.constants.NamedGroup.FFDHE3072;
             case FFDHE4096 -> de.rub.nds.tlsattacker.core.constants.NamedGroup.FFDHE4096;
@@ -58,6 +60,7 @@ public enum NamedGroup {
             case SECP256R1 -> "secp256r1";
             case SECP384R1 -> "secp384r1";
             case SECP521R1 -> "secp521r1";
+            case ECDH_X25519 -> "x25519";
             case FFDHE2048 -> "ffdhe2048";
             case FFDHE3072 -> "ffdhe3072";
             case FFDHE4096 -> "ffdhe4096";

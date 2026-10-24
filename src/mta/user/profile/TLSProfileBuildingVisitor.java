@@ -53,6 +53,10 @@ public class TLSProfileBuildingVisitor extends TLSProfileBaseVisitor<Object> {
         String fieldName = readIdentifier(ctx.identifier());
         @SuppressWarnings("unchecked")
         List<UserTerm> values = (List<UserTerm>) visit(ctx.profileValue());
+        if (values.stream().anyMatch(ByteValueSyntax::containsInvalidByteValue)) {
+            throw new IllegalArgumentException("TLSProfile " + fieldName
+                    + " supports byte(...) but not invalidByte(...)");
+        }
         TLSProfileValueNormalizer.validate(fieldName, values);
         profile.putRawField(fieldName, values);
 

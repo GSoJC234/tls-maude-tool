@@ -1,0 +1,30 @@
+TLSProfiles:
+  tester:
+    CACertificatePath: "/certs/ca-cert.pem"
+    TestRole: Tester
+    TLSRole: Server
+    CertificatePath: "/certs/server-rsa-cert.pem"
+    PrivateKeyPath: "/certs/server-rsa-key.pem"
+    CACertificateType: rsa
+    CertificateType: rsa
+    PrivateKeyType: rsa
+    CertificateSignatureAlgorithm: {rsa,sha256}
+    Version: TLS12
+    CipherSuites: [TLS_RSA_WITH_AES_128_CBC_SHA]
+    Compressions: [null]
+  target:
+    CertificatePath: "/certs/client-rsa-cert.pem"
+    PrivateKeyPath: "/certs/client-rsa-key.pem"
+    TestRole: Target
+    TLSRole: Client
+    LibraryName: "tlslite-ng"
+    LibraryVersion: "0.7.3"
+    LibraryPath: "/opt/tlslite-ng-venv/bin/tls.py"
+    CACertificatePath: "/certs/ca-cert.pem"
+    CACertificateType: rsa
+    CertificateType: rsa
+    PrivateKeyType: rsa
+    CertificateSignatureAlgorithm: {rsa,sha256}
+    Version: TLS12
+    CipherSuites: [TLS_RSA_WITH_AES_128_CBC_SHA]
+    Compressions: [null]

@@ -54,6 +54,8 @@ import org.bouncycastle.util.io.pem.PemObject;
 import org.bouncycastle.util.io.pem.PemReader;
 import mta.protocol.Protocol;
 import mta.protocol.Variable;
+import mta.scenario.action.BuildECDHEServerKeyExchangeWithSignatureAction;
+import mta.scenario.action.FragmentHandshakeRecordAction;
 import mta.scenario.TargetExecutionMetadata;
 import mta.scenario.MitmRuntimeConfig;
 import mta.scenario.ScenarioExecutionContextHolder;
@@ -264,9 +266,16 @@ public class TLSSession implements Protocol {
 
     @Override
     public void send(String alias, Variable variable) {
-        MessageVariable messageVariable = (MessageVariable) variable;
-        SendAction action = new SendAction(alias, messageVariable.getProtocolMessages());
-        action.setConfiguredRecords(messageVariable.getRecordMessages());
+        SendAction action;
+        if (variable instanceof MessageVariable messageVariable) {
+            action = new SendAction(alias, messageVariable.getProtocolMessages());
+            action.setConfiguredRecords(messageVariable.getRecordMessages());
+        } else if (variable instanceof ProtocolMessageVariable protocolMessageVariable) {
+            action = new SendAction(alias, protocolMessageVariable.getValue());
+        } else {
+            throw new IllegalArgumentException(
+                    "send requires a protocol message or record/message variable");
+        }
         trace.addTlsAction(action);
     }
 
@@ -278,6 +287,17 @@ public class TLSSession implements Protocol {
     @Override
     public void checkConnection(String alias) {
         CheckConnectionAction action = new CheckConnectionAction(alias);
+        trace.addTlsAction(action);
+    }
+
+    @Override
+    public void changeProtocolVersion(String alias, Variable version) {
+        if (version == null || version.getValue() == null || version.getValue().isEmpty()
+                || !(version.getValue().get(0) instanceof ProtocolVersion protocolVersion)) {
+            throw new IllegalArgumentException("Protocol version must be a TLSProfile protocol-version constant");
+        }
+        ChangeProtocolVersionAction action = new ChangeProtocolVersionAction(protocolVersion);
+        action.setConnectionAlias(alias);
         trace.addTlsAction(action);
     }
 
@@ -728,6 +748,18 @@ public class TLSSession implements Protocol {
         return new ConstantVariable<ProtocolVersion>(container);
     }
 
+    /** Build an ordered protocol-version list for extensions that accept multiple versions. */
+    public Variable constant(mta.maude.constant.ProtocolVersion... versions) {
+        List<ProtocolVersion> container = new ArrayList<>();
+        for (mta.maude.constant.ProtocolVersion version : versions) {
+            if (version == mta.maude.constant.ProtocolVersion.UNKNOWN) {
+                throw new IllegalArgumentException("UNKNOWN is a record-layer version, not a supported TLS version");
+            }
+            container.add(version.transform());
+        }
+        return new ConstantVariable<ProtocolVersion>(container);
+    }
+
     @Override
     public Variable constant(mta.maude.constant.HandshakeMessageType msgType) {
         List<HandshakeMessageType> container = new ArrayList<>();
@@ -803,6 +835,15 @@ public class TLSSession implements Protocol {
             container.add(group.transform());
         }
         return new ConstantVariable<NamedGroup>(container);
+    }
+
+    @Override
+    public Variable constant(mta.maude.constant.ECPointFormat... formats) {
+        List<de.rub.nds.tlsattacker.core.constants.ECPointFormat> container = new ArrayList<>();
+        for (mta.maude.constant.ECPointFormat format : formats) {
+            container.add(format.transform());
+        }
+        return new ConstantVariable<>(container);
     }
 
     @Override
@@ -1141,6 +1182,23 @@ public class TLSSession implements Protocol {
     }
 
     @Override
+    public Variable getEarlyDataAccepted(Variable msg) {
+        List<Boolean> container = new ArrayList<>();
+        FieldAction<Boolean> action = new FieldAction<>(container, () -> {
+            if (msg instanceof MessageVariable messageVariable
+                    && !messageVariable.getProtocolMessages().isEmpty()) {
+                ProtocolMessage message = messageVariable.getProtocolMessages().get(0);
+                if (message instanceof EncryptedExtensionsMessage encryptedExtensions) {
+                    return encryptedExtensions.getExtension(EarlyDataExtensionMessage.class) != null;
+                }
+            }
+            return false;
+        });
+        trace.addTlsAction(action);
+        return new ConstantVariable<Boolean>(container);
+    }
+
+    @Override
     public Variable getSupportedVersion(Variable msg, int idx) {
         MessageVariable messageVariable = (MessageVariable) msg;
         List<ProtocolVersion> container = new ArrayList<>();
@@ -1381,6 +1439,14 @@ public class TLSSession implements Protocol {
                 alias, message.getRecordMessages(), splitOffset));
         return message;
     }
+
+    @Override
+    public Variable fragmentHandshakeRecord(String alias, Variable record, int maxFragmentLength) {
+        MessageVariable message = (MessageVariable) record;
+        trace.addTlsAction(new FragmentHandshakeRecordAction(
+                alias, message.getRecordMessages(), maxFragmentLength));
+        return message;
+    }
     @Override
     public Variable buildClientHello_old(String alias, Variable handshake_type, Variable versions, Variable ciphers_len, Variable ciphers, Variable random, Variable sessionIdLen, Variable sessionId, Variable compression_len, Variable methods){
         return buildClientHelloInternal(alias, handshake_type, versions, ciphers_len, ciphers, random,
@@ -1409,7 +1475,14 @@ public class TLSSession implements Protocol {
             action.setSessionIdLength(sessionIdLength.getValue());
         }
         action.setCompressionsLen(compression_len.getValue());
-        action.setCompressions(methods.getValue());
+        List<?> compressionValues = methods.getValue();
+        if (compressionValues.size() == 1 && compressionValues.get(0) instanceof byte[] raw) {
+            // INVALID_COMPRESSION has no TLS-Attacker enum value, so the
+            // scenario constant is kept as raw CompressionMethods bytes.
+            action.setCompressionBytes(raw);
+        } else {
+            action.setCompressions((List<CompressionMethod>) compressionValues);
+        }
         trace.addTlsAction(action);
 
         return new ProtocolMessageVariable(container);
@@ -1457,6 +1530,23 @@ public class TLSSession implements Protocol {
         action.setSignatureKey((List<byte[]>) signature_key.getValue());
         trace.addTlsAction(action);
 
+        return new ProtocolMessageVariable(container);
+    }
+
+    @Override
+    public Variable buildECDHEServerKeyExchangeWithSignature(
+            String alias, Variable handshake_type, Variable curve_type, Variable named_curve,
+            Variable ec_private, Variable signature_key, Variable signature_algorithm) {
+        List<ProtocolMessage> container = new ArrayList<>();
+        BuildECDHEServerKeyExchangeWithSignatureAction action =
+                new BuildECDHEServerKeyExchangeWithSignatureAction(alias, container);
+        action.setHandshakeType(handshake_type.getValue());
+        action.setCurveType(curve_type.getValue());
+        action.setNamedCurve(named_curve.getValue());
+        action.setECPrivateKey((List<byte[]>) ec_private.getValue());
+        action.setSignatureKey((List<byte[]>) signature_key.getValue());
+        action.setSignatureAlgorithm(signature_algorithm.getValue());
+        trace.addTlsAction(action);
         return new ProtocolMessageVariable(container);
     }
 
@@ -1847,6 +1937,62 @@ public class TLSSession implements Protocol {
         action.setExtensions(supported_groups.getValue());
         action.setExtensionLen(extension_len.getValue());
 
+        trace.addTlsAction(action);
+    }
+
+    @Override
+    public void addECPointFormatsExtension(String alias, Variable extension_len,
+                                           Variable handshake_message, Variable point_formats) {
+        AddRawExtensionAction action = new AddRawExtensionAction(
+                alias, (List<ProtocolMessage>) handshake_message.getValue());
+        action.setExtensionTypeValues(List.of(new byte[] {0x00, 0x0b}));
+        List<?> formats = point_formats.getValue();
+        if (formats != null && !formats.isEmpty()
+                && formats.get(0) instanceof de.rub.nds.tlsattacker.core.constants.ECPointFormat) {
+            if (formats.size() > 0xFF) {
+                throw new IllegalArgumentException("EC point-format vector must fit in one byte");
+            }
+            byte[] encoded = new byte[formats.size() + 1];
+            encoded[0] = (byte) formats.size();
+            for (int index = 0; index < formats.size(); index++) {
+                Object format = formats.get(index);
+                if (!(format instanceof de.rub.nds.tlsattacker.core.constants.ECPointFormat)) {
+                    throw new IllegalArgumentException("EC point-format list must contain only typed formats");
+                }
+                encoded[index + 1] = ((de.rub.nds.tlsattacker.core.constants.ECPointFormat) format).getValue();
+            }
+            action.setExtensionDataValues(List.of(encoded));
+        } else {
+            action.setExtensionDataValues(formats);
+        }
+        action.setExtensionLen(extension_len.getValue());
+        trace.addTlsAction(action);
+    }
+
+    @Override
+    public void addServerNameIndicationExtension(String alias, Variable extension_len,
+            Variable handshake_message, String hostname) {
+        if (hostname == null || hostname.isBlank() || !hostname.chars().allMatch(c -> c > 0x20 && c < 0x7f)) {
+            throw new IllegalArgumentException("SNI hostname must be non-empty printable ASCII");
+        }
+        byte[] hostnameBytes = hostname.getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        int serverNameListLength = hostnameBytes.length + 3;
+        if (hostnameBytes.length > 0xffff || serverNameListLength > 0xffff) {
+            throw new IllegalArgumentException("SNI hostname exceeds the TLS extension length limit");
+        }
+        byte[] extensionData = new byte[2 + serverNameListLength];
+        extensionData[0] = (byte) (serverNameListLength >>> 8);
+        extensionData[1] = (byte) serverNameListLength;
+        extensionData[2] = 0; // host_name
+        extensionData[3] = (byte) (hostnameBytes.length >>> 8);
+        extensionData[4] = (byte) hostnameBytes.length;
+        System.arraycopy(hostnameBytes, 0, extensionData, 5, hostnameBytes.length);
+
+        AddRawExtensionAction action = new AddRawExtensionAction(alias,
+                (List<ProtocolMessage>) handshake_message.getValue());
+        action.setExtensionLen(extension_len.getValue());
+        action.setExtensionTypeValues(List.of(new byte[] {0x00, 0x00}));
+        action.setExtensionDataValues(List.of(extensionData));
         trace.addTlsAction(action);
     }
 

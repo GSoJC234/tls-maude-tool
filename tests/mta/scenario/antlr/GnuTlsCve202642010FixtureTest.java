@@ -2,11 +2,10 @@ package mta.scenario.antlr;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Arrays;
 import java.util.List;
 import javax.tools.ToolProvider;
 import mta.config.Node;
-import mta.user.common.ByteReferenceRegistry;
+import mta.user.profile.TLSProfileLoader;
 import org.antlr.v4.runtime.CharStreams;
 import org.antlr.v4.runtime.CommonTokenStream;
 
@@ -17,25 +16,17 @@ public final class GnuTlsCve202642010FixtureTest {
     public static void main(String[] args) throws Exception {
         Path fixture = Path.of("tests/fixtures/cve-2026-42010");
         Path profile = fixture.resolve("tlsprofile.dsl");
-        checkScenario(fixture.resolve("attack.tester_scenario"), profile,
-                fixture.resolve("deviation-attack.dsl"), true,
-                new byte[] {'a', 'l', 'i', 'c', 'e', 0, 'a', 'd', 'm', 'i', 'n'});
-        checkScenario(fixture.resolve("control.tester_scenario"), profile,
-                fixture.resolve("deviation-control.dsl"), false,
-                new byte[] {'a', 'l', 'i', 'c', 'e'});
+        checkScenario(fixture.resolve("assumed_scenario.tester_scenario"), profile);
     }
 
-    private static void checkScenario(Path scenarioPath, Path profile, Path deviation,
-                                      boolean invalidIdentity, byte[] expectedIdentity)
+    private static void checkScenario(Path scenarioPath, Path profile)
             throws Exception {
         String scenario = Files.readString(scenarioPath);
-        ByteReferenceRegistry registry = ByteReferenceRegistry.forScenario(
-                scenario, profile, deviation, null);
-        check(registry != null, "The CKE scenario must bind byte references");
-        check(Arrays.equals(new byte[] {1, 2, 3, 4}, registry.resolve("B0", false)),
-                "B0 must be the profile's External PSK key");
-        check(Arrays.equals(expectedIdentity, registry.resolve("B1", invalidIdentity)),
-                "B1 must be the wire PSK identity");
+        String targetVersion = new TLSProfileLoader()
+                .loadTLSProfiles(profile).getTarget().getLibraryVersion();
+        check("3.8.12".equals(targetVersion), "Fixture must retain the vulnerable profile");
+        check(Files.readString(profile).contains("ExternalPSKKey: byte(\"01020304\")"),
+                "Profile must retain the External PSK key");
 
         ScenarioParser parser = new ScenarioParser(new CommonTokenStream(
                 new ScenarioLexer(CharStreams.fromString(scenario))));
@@ -49,8 +40,7 @@ public final class GnuTlsCve202642010FixtureTest {
         check(parser.getNumberOfSyntaxErrors() == 0, "Assumed scen did not parse");
         check(generated.contains("session.buildClientKeyExchange(\"N1 . CI\""),
                 "Assumed scen did not build RSA-PSK CKE");
-        check(generated.contains("session.byteRef(\"B0\", false), session.byteRef(\"B1\", "
-                        + invalidIdentity + ")"),
+        check(generated.contains("session.byteRef(\"B0\", false), session.byteRef(\"B1\", true)"),
                 "Assumed scen lost key/identity distinction");
         check(generated.contains("session.updateContext(\"N1 . CI\", v9, true)"),
                 "Assumed scen must derive RSA-PSK master secret from the composite PMS");

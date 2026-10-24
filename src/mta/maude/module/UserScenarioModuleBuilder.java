@@ -60,7 +60,8 @@ public class UserScenarioModuleBuilder {
                                              Path behaviorPath,
                                              Path scenarioPath) {
         return fromFiles(profilePath, behaviorPath, scenarioPath,
-                resolveValueDomainsPath(behaviorPath.toAbsolutePath().normalize().getParent()));
+                resolveValueDomainsPath((behaviorPath == null ? profilePath : behaviorPath)
+                        .toAbsolutePath().normalize().getParent()));
     }
 
     public GeneratedTestModuleSpec fromFiles(Path profilePath,
@@ -68,8 +69,9 @@ public class UserScenarioModuleBuilder {
                                              Path scenarioPath,
                                              Path valueDomainsPath) {
         TLSProfiles profiles = profileLoader.loadTLSProfiles(profilePath);
-        BehaviorDeviationSpecification behavior =
-                behaviorSpecLoader.loadBehaviorDeviationSpecification(behaviorPath);
+        BehaviorDeviationSpecification behavior = behaviorPath == null
+                ? new BehaviorDeviationSpecification()
+                : behaviorSpecLoader.loadBehaviorDeviationSpecification(behaviorPath);
         ValueDomainsSpec valueDomains = valueDomainsPath == null
                 ? null
                 : valueDomainsLoader.load(valueDomainsPath);
@@ -101,7 +103,7 @@ public class UserScenarioModuleBuilder {
         if (hasDeviation) {
             return deviationPath;
         }
-        return behaviorPath;
+        return hasBehavior ? behaviorPath : null;
     }
 
     private Path resolveValueDomainsPath(Path caseDirectory) {

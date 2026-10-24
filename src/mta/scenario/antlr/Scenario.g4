@@ -30,7 +30,7 @@ argumentList
     ;
 
 argument:
-    byte_reference | maude_constant_list | TID | functionCall | variable | value | nonce | other_constant | session_id_constant | session_id_size_constant
+    byte_reference | maude_constant_list | TID | functionCall | variable | value | nonce | other_constant | session_id_constant | session_id_size_constant | STRING_LITERAL
     ;
 
 byte_reference:
@@ -60,18 +60,18 @@ function_name:
     | 'assertEqual'
     | 'getContentType' | 'getRecordVersion' | 'getHandshakeMessageType' | 'getProtocolVersion' | 'getCipherSuite'
     | 'getCompressionMethod' | 'getSupportedVersion' | 'getAuthenticationAlgorithm'
-    | 'getKeyShareEntry' | 'getKeyShareNamedGroup' | 'getNamedGroup' | 'getAlertDescription' | 'getCertificateContext'
+    | 'getKeyShareEntry' | 'getKeyShareNamedGroup' | 'getNamedGroup' | 'getAlertDescription' | 'getEarlyDataAccepted' | 'getCertificateContext'
     | 'getCertificate' | 'getPublicKeyFromCertificate' | 'getRandom' | 'getSessionId' | 'getHandshakeBody' | 'getAlertLevel' | 'getPskExchangeMode' | 'getTicket'
     | 'getRSAPreMasterSecret' | 'calculateMasterSecret' | 'buildEmptyKeyShareEntryList' | 'addKeyShareEntry' | 'addKeyShareExtension' | 'addHRRKeyShareExtension'
     | 'addSupportedVersionExtension' | 'addSignatureAlgorithmExtension' | 'addSignatureAlgorithmCertExtension' | 'addSupportedGroupExtension' | 'addPSKExchangeModeExtension' | 'addCHPreSharedKeyExtension' | 'setCHPreSharedKeyBinder' | 'addSHPreSharedKeyExtension'
     | 'addExtensionLen' | 'addHandshakeLen' | 'addSupportedSignatureAlgorithmExtension' | 'addNamedCurvesExtension' | 'addPostHandshakeAuthExtension' | 'addEarlyDataExtension'
-    | 'addPaddingExtension' | ADD_HEARTBEAT_EXTENSION
-    | 'updateContext' | 'send' | 'recv' | 'buildClientHello' | BUILD_CLIENT_HELLO_OLD | 'buildServerHello' | 'buildEncryptedExtension' | 'buildECDHEServerKeyExchange' | 'buildECDHClientKeyExchange'
+    | 'addPaddingExtension' | 'addECPointFormatsExtension' | 'addServerNameIndicationExtension' | ADD_HEARTBEAT_EXTENSION
+    | 'updateContext' | 'send' | 'recv' | 'buildClientHello' | BUILD_CLIENT_HELLO_OLD | 'buildServerHello' | 'buildEncryptedExtension' | 'buildECDHEServerKeyExchange' | 'buildECDHEServerKeyExchangeWithSignature' | 'buildECDHClientKeyExchange'
     | 'echoApplicationData' | BUILD_EARLY_DATA
     | 'buildCertificate' | 'buildCertificateVerify' | 'buildCertificateRequest' | 'buildChangeCipherSpec' | BUILD_HEARTBEAT | 'buildFinished' | 'buildAlert' | 'buildNewSessionTicket' | 'buildServerHelloDone'
-    | 'buildRecord' | 'splitHandshakeRecord' | 'genCertificatePrivateKey' | 'getCertificate' | 'changeCertificate' | 'reEncryptRSAClientKeyExchange'
+    | 'buildRecord' | 'splitHandshakeRecord' | 'fragmentHandshakeRecord' | 'genCertificatePrivateKey' | 'getCertificate' | 'changeCertificate' | 'reEncryptRSAClientKeyExchange'
     | BUILD_CLIENT_KEY_EXCHANGE | GENERATE_PRE_MASTER_SECRET
-    | 'buildInvalidPaddingRSAClientKeyExchange' | 'changeVerifyData' | 'encrypt' | 'decrypt' | 'generateRandom' | BYTES | REPEAT_BYTE | 'close'
+    | 'buildInvalidPaddingRSAClientKeyExchange' | 'changeVerifyData' | 'changeProtocolVersion' | 'encrypt' | 'decrypt' | 'generateRandom' | BYTES | REPEAT_BYTE | 'close'
     | 'generateTicket' | 'generatePSK' | 'setUpPSK' | SET_TICKET_AGE_MILLIS | 'generateEmptyCertificate' | 'generateVerifyData'
     | 'addRenegotiationInfoExtension' | 'addCKSExtension' | 'addSessionTicketExtension' | 'addECHExtension' | BUILD_APPLICATION_DATA | ADD_OID_FILTERS_EXTENSION
     ;
@@ -91,6 +91,7 @@ early_data_payload:
 maude_constant:
       alert_constant | protocol_type_constant | protocol_version_constant | handshake_type_constant | ciphersuite_constant | certificate_type_constant
     | compression_constant | signature_and_hash_algorithm_constant | named_group_constant | psk_key_exchange_mode | msg_size_constant | curve_type_constant | padding_pattern_constant | number_constant | 'true' | 'false' | session_id_constant | session_id_size_constant | oid_filter_constant | ocsp_response_constant
+    | ec_point_format_constant
     | byte_reference
     | client_key_exchange_field_constant
     ;
@@ -177,8 +178,12 @@ hash_constant:
     ;
 
 named_group_constant:
-    'secp160k1' | 'secp160r1' | 'secp160r2' | 'secp192k1' | 'secp192r1' | 'secp224r1' | 'secp224k1' | 'secp256r1' | 'secp256k1'
+    'secp160k1' | 'secp160r1' | 'secp160r2' | 'secp192k1' | 'secp192r1' | 'secp224r1' | 'secp224k1' | 'secp256r1' | 'secp256k1' | 'x25519'
     | 'secp384r1' | 'secp521r1' | 'ffdhe2048' | 'ffdhe3072' | 'ffdhe4096' | 'ffdhe6144' | 'ffdhe8192'
+    ;
+
+ec_point_format_constant:
+    'uncompressed'
     ;
 
 psk_key_exchange_mode:
@@ -248,6 +253,7 @@ LBRACE: '{';
 RBRACE: '}';
 COMMA: ',';
 WS: [ \t\r\n]+ -> skip;
+STRING_LITERAL: '"' ~["\r\n]* '"';
 BUILD_APPLICATION_DATA: 'buildApplicationData';
 APPLICATION_DATA_PAYLOAD: 'applicationData';
 ADD_OID_FILTERS_EXTENSION: 'addOidFiltersExtension';

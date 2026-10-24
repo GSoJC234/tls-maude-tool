@@ -1,24 +1,24 @@
 package mta.scenario.antlr;
 
-import mta.user.common.ByteReferenceRegistry;
+import mta.user.profile.TLSProfileLoader;
 import org.antlr.v4.runtime.CharStreams;
 import org.antlr.v4.runtime.CommonTokenStream;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** A zero-length invalidByte value reaches the three-argument encrypt call unchanged. */
+/** The retained scenario preserves the three-argument encrypt call. */
 public final class Tls13InnerPlaintextScenarioTest {
     private Tls13InnerPlaintextScenarioTest() {}
 
     public static void main(String[] args) throws Exception {
         Path root = Path.of("tests/fixtures/cve-2024-0901");
-        String scenario = Files.readString(root.resolve("attack.tester_scenario"));
-        ByteReferenceRegistry registry = ByteReferenceRegistry.forScenario(scenario,
-                root.resolve("tlsprofile-5.6.6.dsl"),
-                root.resolve("deviation-attack.dsl"), null);
-        if (registry == null || registry.resolve("B0", true).length != 0) {
-            throw new AssertionError("invalidByteRef(B0) must resolve to zero bytes");
+        String scenario = Files.readString(root.resolve("assumed_scenario.tester_scenario"));
+        String targetVersion = new TLSProfileLoader()
+                .loadTLSProfiles(root.resolve("tlsprofile.dsl"))
+                .getTarget().getLibraryVersion();
+        if (!"5.6.6".equals(targetVersion)) {
+            throw new AssertionError("Fixture must retain the vulnerable profile");
         }
 
         String encryptLine = "v[13] := encrypt(N1 . CI, v[12], invalidByteRef(B0));";

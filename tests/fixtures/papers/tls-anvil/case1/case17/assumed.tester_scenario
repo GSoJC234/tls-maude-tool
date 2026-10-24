@@ -1,0 +1,42 @@
+connect(N1 . CI);
+v[0] := generateRandom(nonce(N1 . CI, 0));
+v[1] := buildClientHello(N1 . CI, c[client-hello], c[TLS-12], c[valid], c[
+    TLS-ECDH-ECDSA-WITH-3DES-EDE-CBC-SHA TLS-ECDH-ECDSA-WITH-AES-128-CBC-SHA
+    TLS-ECDH-ECDSA-WITH-AES-256-CBC-SHA TLS-ECDHE-ECDSA-WITH-3DES-EDE-CBC-SHA
+    TLS-ECDHE-ECDSA-WITH-AES-128-CBC-SHA TLS-ECDHE-ECDSA-WITH-AES-256-CBC-SHA
+    TLS-ECDH-RSA-WITH-AES-128-CBC-SHA TLS-ECDH-RSA-WITH-AES-256-CBC-SHA
+    TLS-ECDHE-RSA-WITH-3DES-EDE-CBC-SHA TLS-ECDHE-RSA-WITH-AES-128-CBC-SHA
+    TLS-ECDHE-RSA-WITH-AES-256-CBC-SHA TLS-ECDHE-RSA-WITH-AES-128-CBC-SHA256
+    TLS-ECDHE-ECDSA-WITH-AES-256-CBC-SHA384 TLS-ECDHE-RSA-WITH-AES-256-CBC-SHA384
+    TLS-ECDH-RSA-WITH-AES-128-GCM-SHA256 TLS-ECDH-RSA-WITH-AES-256-GCM-SHA384
+    TLS-ECDHE-RSA-WITH-RC4-128-SHA TLS-ECDHE-RSA-WITH-AES-128-GCM-SHA256
+    TLS-ECDHE-RSA-WITH-AES-256-GCM-SHA384 TLS-ECDH-ECDSA-WITH-AES-128-GCM-SHA256
+    TLS-ECDH-ECDSA-WITH-AES-256-GCM-SHA384 TLS-ECDHE-ECDSA-WITH-AES-128-GCM-SHA256
+    TLS-ECDHE-ECDSA-WITH-AES-256-GCM-SHA384 TLS-ECDHE-ECDSA-WITH-AES-128-CCM
+    TLS-ECDHE-ECDSA-WITH-AES-128-CBC-SHA256 TLS-ECDH-ECDSA-WITH-RC4-128-SHA
+    TLS-ECDHE-ECDSA-WITH-RC4-128-SHA TLS-ECDH-RSA-WITH-RC4-128-SHA
+    TLS-ECDH-ECDSA-WITH-AES-128-CBC-SHA256 TLS-ECDH-ECDSA-WITH-AES-256-CBC-SHA384
+    TLS-ECDH-RSA-WITH-AES-128-CBC-SHA256 TLS-ECDH-RSA-WITH-AES-256-CBC-SHA384
+    TLS-ECDHE-PSK-WITH-AES-128-CBC-SHA256 TLS-ECDHE-ECDSA-WITH-NULL-SHA
+    TLS-ECDHE-PSK-WITH-NULL-SHA256 TLS-ECDHE-ECDSA-WITH-AES-128-CCM-8
+    TLS-ECDHE-ECDSA-WITH-AES-256-CCM-8 TLS-RSA-WITH-AES-128-CBC-SHA
+], v[0], c[sessionId(0)], c[sessionIdSize(0)], c[valid], c[no-compression]);
+addSupportedGroupExtension(N1 . CI, c[valid], v[1], bytes(123, 124));
+addECPointFormatsExtension(N1 . CI, c[valid], v[1], c[uncompressed]);
+addRenegotiationInfoExtension(N1 . CI, c[valid], v[1]);
+addSignatureAlgorithmExtension(N1 . CI, c[valid], v[1], c[
+    {dsa, sha1} {dsa, sha224} {dsa, sha256} {dsa, sha384} {dsa, sha512}
+    {rsa, md5} {rsa, sha1} {rsa, sha224} {rsa, sha256} {rsa, sha384} {rsa, sha512}
+    {ecdsa, sha1} {ecdsa, sha224} {ecdsa, sha256} {ecdsa, sha384} {ecdsa, sha512}
+    {rsa-pss-rsae, sha256} {rsa-pss-rsae, sha384} {rsa-pss-rsae, sha512}
+    {rsa-pss-pss, sha256} {rsa-pss-pss, sha384} {rsa-pss-pss, sha512}
+]);
+addExtensionLen(N1 . CI, c[valid], v[1]);
+addHandshakeLen(N1 . CI, c[valid], v[1]);
+v[2] := buildRecord(N1 . CI, c[handshake], c[TLS-12], c[valid], v[1]);
+updateContext(N1 . CI, v[2], true);
+send(N1 . CI, v[2]);
+v[3] := recv(N1 . CI);
+updateContext(N1 . CI, v[3], false);
+assertEqual(getCipherSuite(v[3], 0), c[TLS-RSA-WITH-AES-128-CBC-SHA]);
+close(N1 . CI);

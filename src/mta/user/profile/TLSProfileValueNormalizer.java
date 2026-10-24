@@ -52,6 +52,8 @@ public final class TLSProfileValueNormalizer {
             "ed448");
 
     private static final Set<String> SUPPORTED_CERTIFICATE_SIGNATURE_ALGORITHMS = Set.of(
+            "{rsa,md5}",
+            "{ecdsa,sha224}",
             "{ecdsa,sha256}",
             "{ecdsa,sha384}",
             "{ecdsa,sha512}",
@@ -175,9 +177,7 @@ public final class TLSProfileValueNormalizer {
             "TLS_AES_128_GCM_SHA256",
             "TLS_AES_256_GCM_SHA384");
 
-    private static final Set<String> UNSUPPORTED_GROUPS = Set.of(
-            "x25519",
-            "x448");
+    private static final Set<String> UNSUPPORTED_GROUPS = Set.of("x448");
 
     private static final Set<String> SUPPORTED_GROUPS = Set.of(
             "secp160k1",
@@ -191,6 +191,7 @@ public final class TLSProfileValueNormalizer {
             "secp256r1",
             "secp384r1",
             "secp521r1",
+            "x25519",
             "ffdhe2048",
             "ffdhe3072",
             "ffdhe4096",

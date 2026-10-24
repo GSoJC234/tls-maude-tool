@@ -1,0 +1,30 @@
+TLSProfiles:
+  tester:
+    TestRole: Tester
+    TLSRole: Client
+    CACertificatePath: "/certs/ca-cert.pem"
+    CertificatePath: "/certs/client-rsa-cert.pem"
+    PrivateKeyPath: "/certs/client-rsa-key.pem"
+    CACertificateType: rsa
+    CertificateType: rsa
+    PrivateKeyType: rsa
+    CertificateSignatureAlgorithm: {rsa,sha256}
+    Version: TLS12
+    CipherSuites: [TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256]
+    Compressions: [null]
+  target:
+    TestRole: Target
+    TLSRole: Server
+    LibraryName: "gnuTLS"
+    LibraryVersion: "3.5.18"
+    LibraryPath: "/opt/gnutls/bin/gnutls-serv"
+    CACertificatePath: "/certs/ca-cert.pem"
+    CertificatePath: "/certs/server-rsa-cert.pem"
+    PrivateKeyPath: "/certs/server-rsa-key.pem"
+    CACertificateType: rsa
+    CertificateType: rsa
+    PrivateKeyType: rsa
+    CertificateSignatureAlgorithm: {rsa,sha256}
+    Version: TLS12
+    CipherSuites: [TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256]
+    Compressions: [null]

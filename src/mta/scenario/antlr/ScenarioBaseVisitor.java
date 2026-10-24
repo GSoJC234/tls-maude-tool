@@ -1,4 +1,4 @@
-// Generated from Scenario.g4 by ANTLR 4.13.2
+// Generated from src/mta/scenario/antlr/Scenario.g4 by ANTLR 4.13.2
 
 package mta.scenario.antlr;
 
@@ -231,6 +231,13 @@ public class ScenarioBaseVisitor<T> extends AbstractParseTreeVisitor<T> implemen
 	 * {@link #visitChildren} on {@code ctx}.</p>
 	 */
 	@Override public T visitNamed_group_constant(ScenarioParser.Named_group_constantContext ctx) { return visitChildren(ctx); }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation returns the result of calling
+	 * {@link #visitChildren} on {@code ctx}.</p>
+	 */
+	@Override public T visitEc_point_format_constant(ScenarioParser.Ec_point_format_constantContext ctx) { return visitChildren(ctx); }
 	/**
 	 * {@inheritDoc}
 	 *

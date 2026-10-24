@@ -43,13 +43,14 @@ public final class ByteReferenceRegistry {
     /** Rebuild the same occurrence-order bindings directly from the current DSL inputs. */
     public static ByteReferenceRegistry fromSources(Path profilePath, Path behaviorPath,
                                                      Path valueDomainPath) {
-        if (profilePath == null || behaviorPath == null) {
-            throw new IllegalArgumentException("Byte references require TLSProfile and BehaviorDeviation paths");
+        if (profilePath == null) {
+            throw new IllegalArgumentException("Byte references require a TLSProfile path");
         }
         GeneratedTestModuleSpec spec = new GeneratedTestModuleSpec();
         spec.setTlsProfiles(new TLSProfileLoader().loadTLSProfiles(profilePath));
-        spec.setBehaviorDeviationSpecification(
-                new BehaviorSpecLoader().loadBehaviorDeviationSpecification(behaviorPath));
+        spec.setBehaviorDeviationSpecification(behaviorPath == null
+                ? new BehaviorDeviationSpecification()
+                : new BehaviorSpecLoader().loadBehaviorDeviationSpecification(behaviorPath));
         if (valueDomainPath != null) {
             spec.setValueDomainsSpec(new ValueDomainsLoader().load(valueDomainPath));
         }

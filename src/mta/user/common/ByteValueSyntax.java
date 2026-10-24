@@ -35,6 +35,25 @@ public final class ByteValueSyntax {
         return false;
     }
 
+    public static boolean containsInvalidByteValue(UserTerm term) {
+        if (term instanceof UserTerm.Call call) {
+            return "invalidByte".equals(call.name()) || containsAnyInvalid(call.arguments());
+        }
+        if (term instanceof UserTerm.ListTerm list) {
+            return containsAnyInvalid(list.values());
+        }
+        if (term instanceof UserTerm.BraceTerm brace) {
+            return containsAnyInvalid(brace.values());
+        }
+        if (term instanceof UserTerm.Dotted dotted) {
+            return containsAnyInvalid(dotted.parts());
+        }
+        if (term instanceof UserTerm.Indexed indexed) {
+            return containsInvalidByteValue(indexed.index());
+        }
+        return false;
+    }
+
     public static boolean containsByteReference(UserTerm term) {
         if (term instanceof UserTerm.Call call) {
             if (isByteReference(term)) {
@@ -83,6 +102,10 @@ public final class ByteValueSyntax {
 
     private static boolean containsAny(List<UserTerm> values) {
         return values.stream().anyMatch(ByteValueSyntax::containsByteValue);
+    }
+
+    private static boolean containsAnyInvalid(List<UserTerm> values) {
+        return values.stream().anyMatch(ByteValueSyntax::containsInvalidByteValue);
     }
 
     private static boolean containsReference(List<UserTerm> values) {

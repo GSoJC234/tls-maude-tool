@@ -131,7 +131,7 @@ public class Main {
         }
         if (args.length < 6) {
             System.err.println("Usage:");
-            System.err.println("  --generate [tls profile path] [deviation spec path] [scenario spec path] [output dir?] [maude executable path?] [--value-domain path?]");
+            System.err.println("  --generate [tls profile path] [deviation spec path|--no-deviation] [scenario spec path] [output dir?] [maude executable path?] [--value-domain path?]");
             System.err.println("  --generate [maude executable path] [module path] [requirement TLS version] [requirement index] [output file directory]");
             System.exit(1);
         }
@@ -156,18 +156,18 @@ public class Main {
     private static boolean isUserGenerateArguments(String[] args) {
         return args.length >= 4
                 && Files.exists(Path.of(args[1]))
-                && Files.exists(Path.of(args[2]))
+                && ("--no-deviation".equals(args[2]) || Files.exists(Path.of(args[2])))
                 && Files.exists(Path.of(args[3]));
     }
 
     private static void generateUserScenario(String[] args) {
         if (args.length < 4) {
-            System.err.println("Usage: --generate-user [tls profile path] [deviation spec path] [scenario spec path] [output dir?] [maude executable path?] [--value-domain path?]");
+            System.err.println("Usage: --generate-user [tls profile path] [deviation spec path|--no-deviation] [scenario spec path] [output dir?] [maude executable path?] [--value-domain path?]");
             System.exit(1);
         }
 
         Path profilePath = Path.of(args[1]);
-        Path behaviorPath = Path.of(args[2]);
+        Path behaviorPath = "--no-deviation".equals(args[2]) ? null : Path.of(args[2]);
         Path scenarioPath = Path.of(args[3]);
         GenerateUserOptions options = parseGenerateUserOptions(args);
 
@@ -192,7 +192,7 @@ public class Main {
 
         System.out.println("   User Maude analysis:");
         System.out.println("   TLS profile path : " + profilePath);
-        System.out.println("   Deviation spec path : " + behaviorPath);
+        System.out.println("   Deviation spec path : " + (behaviorPath == null ? "(none)" : behaviorPath));
         if (options.valueDomainPath() != null) {
             System.out.println("   Value domain path : " + options.valueDomainPath());
         }

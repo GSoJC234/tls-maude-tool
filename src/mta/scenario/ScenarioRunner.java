@@ -109,6 +109,7 @@ public class ScenarioRunner {
         this.outputDir = outputDir;
         if (targetProfilePath != null) {
             TLSProfiles profiles = new TLSProfileLoader().loadTLSProfiles(targetProfilePath);
+            TLSProfile testerProfile = profiles.getTester();
             Map.Entry<String, TLSProfile> mitmEntry = profiles.getProfiles().entrySet().stream()
                     .filter(entry -> entry.getValue().getTestRole() == TestRole.MITM)
                     .findFirst().orElse(null);
@@ -145,8 +146,12 @@ public class ScenarioRunner {
                 node.setPrivateKeyPath(mitmPrivateKey);
                 this.nodes = List.of(node);
             } else {
-                this.nodes = List.of(buildNode(mode, ip, port,
-                        caCertificatePath, certificatePath, privateKeyPath));
+                Node testerNode = buildNode(mode, ip, port,
+                        caCertificatePath, certificatePath, privateKeyPath);
+                if (testerProfile != null) {
+                    applyTesterProfilePaths(testerNode, testerProfile, targetProfilePath);
+                }
+                this.nodes = List.of(testerNode);
                 this.targetExecutionMetadata = new TargetExecutionMetadataLoader().load(targetProfilePath);
             }
         } else {
@@ -165,6 +170,31 @@ public class ScenarioRunner {
     private static String resolveProfilePath(Path profilePath, String configuredPath) {
         if (configuredPath == null || configuredPath.isBlank()) {
             throw new IllegalArgumentException("MITM certificate and private key paths are required");
+        }
+        Path path = Path.of(configuredPath);
+        if (!path.isAbsolute()) {
+            path = profilePath.toAbsolutePath().normalize().getParent().resolve(path);
+        }
+        return path.normalize().toString();
+    }
+
+    private static void applyTesterProfilePaths(Node node, TLSProfile testerProfile, Path profilePath) {
+        // Configured tester credentials are authoritative; CLI values are fallbacks.
+        node.setCaCertificatePath(resolveOptionalProfilePath(
+                profilePath, testerProfile.getCaCertificatePath(), node.getCaCertificatePath()));
+        node.setCertificatePath(resolveOptionalProfilePath(
+                profilePath, testerProfile.getCertificatePath(), node.getCertificatePath()));
+        node.setPrivateKeyPath(resolveOptionalProfilePath(
+                profilePath, testerProfile.getPrivateKeyPath(), node.getPrivateKeyPath()));
+        System.out.println("TLS profile tester paths: CA=" + node.getCaCertificatePath()
+                + ", certificate=" + node.getCertificatePath()
+                + ", private key=" + node.getPrivateKeyPath());
+    }
+
+    private static String resolveOptionalProfilePath(
+            Path profilePath, String configuredPath, String fallbackPath) {
+        if (configuredPath == null || configuredPath.isBlank()) {
+            return fallbackPath;
         }
         Path path = Path.of(configuredPath);
         if (!path.isAbsolute()) {

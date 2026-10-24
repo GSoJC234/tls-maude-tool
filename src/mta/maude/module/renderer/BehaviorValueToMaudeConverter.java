@@ -18,9 +18,7 @@ final class BehaviorValueToMaudeConverter {
     private static final Set<String> UNSUPPORTED_CIPHER_SUITES = Set.of(
             "TLS_CHACHA20_POLY1305_SHA256");
 
-    private static final Set<String> UNSUPPORTED_GROUPS = Set.of(
-            "x25519",
-            "x448");
+    private static final Set<String> UNSUPPORTED_GROUPS = Set.of("x448");
 
     private static final Set<String> SUPPORTED_GROUPS = Set.of(
             "secp160k1",
@@ -34,6 +32,7 @@ final class BehaviorValueToMaudeConverter {
             "secp256r1",
             "secp384r1",
             "secp521r1",
+            "x25519",
             "ffdhe2048",
             "ffdhe3072",
             "ffdhe4096",
@@ -100,6 +99,7 @@ final class BehaviorValueToMaudeConverter {
             "deflate", "zlib-compression",
             "zlib", "zlib-compression",
             "zlib_compression", "zlib-compression",
+            "invalid_compression", "invalid-compression",
             "lzs", "zlib-compression");
     private static final Map<String, String> PSK_MODE_TO_MAUDE = Map.of(
             "psk_ke", "psk-ke",
@@ -294,12 +294,13 @@ final class BehaviorValueToMaudeConverter {
             case "certificateType" -> normalizeCertificateType(value);
             case "sessionId", "sharedSecret" -> normalizeNonceLike(attributeName, value);
             case "errorLog" -> normalizeAlertDescription(attributeName, value);
-            case "reconnect", "reconnectInProgress", "sessionResumption", "secureRenegotiation",
+            case "reconnect", "reconnectInProgress", "resumedSession", "sessionResumption", "secureRenegotiation",
                     "certificateRequested", "newSessionTicketWait", "earlyDataReq", "postClientAuthReq",
                     "clientRenegotiation", "clientCertificateReq", "newSessionTicketReq", "earlyDataWait",
                     "postClientAuthRequested", "pskDHEMode", "keyUpdateReq", "keyUpdateWait" ->
                     normalizeBoolean(attributeName, value);
             case "keyUpdateReqType" -> normalizeKeyUpdateRequest(attributeName, value);
+            case "nthHandshake" -> normalizeNat(attributeName, value);
             default -> throw unsupported(attributeName, value.source(),
                     "no user vocabulary is defined for this attribute; use maude(\"...\") for an explicit raw Maude behavior");
         };
@@ -400,6 +401,20 @@ final class BehaviorValueToMaudeConverter {
     }
 
     private UserTerm normalizeSignatureScheme(UserTerm value) {
+        if (value instanceof UserTerm.BraceTerm pair) {
+            if (pair.values().size() != 2) {
+                throw behaviorViolation("signature scheme", value.source(), "expected {auth,hash}");
+            }
+            String auth = normalizeKey(atomText("signature scheme", pair.values().get(0)));
+            String hash = normalizeKey(atomText("signature scheme", pair.values().get(1)));
+            String key = auth + "_" + ("sha".equals(hash) ? "sha1" : hash);
+            String maude = SIGNATURE_SCHEME_TO_MAUDE.get(key);
+            if (maude == null) {
+                throw behaviorViolation("signature scheme", value.source(),
+                        "expected a supported RFC-style {auth,hash} pair");
+            }
+            return rawMaude(maude);
+        }
         String token = atomText("signature scheme", value);
         String key = token.toLowerCase(Locale.ROOT);
         if (UNSUPPORTED_SIGNATURE_SCHEMES.contains(key)) {
@@ -747,6 +762,11 @@ final class BehaviorValueToMaudeConverter {
         putField(fields, "certificateVerifyAlgorithm", "certificate-verify-algorithm", "certificate-verify-algorithm");
         putField(fields, "newSessionTicket", "newSessionTicket", "new-session-ticket");
         putField(fields, "keyUpdateRequest", "keyUpdateRequest", "key-update-request");
+        // Keep opaque wire fields as byte references when the consuming formal
+        // model provides the corresponding field-specific ByteRefId overloads.
+        putField(fields, "tlsInnerPlaintext", "tlsInnerPlaintext", "tls-inner-plaintext");
+        putField(fields, "echExtensionPayload", "echExtensionPayload", "ech-extension-payload");
+        putField(fields, "echRetryConfigs", "echRetryConfigs", "ech-retry-configs");
         return Map.copyOf(fields);
     }
 
@@ -790,7 +810,7 @@ final class BehaviorValueToMaudeConverter {
                 "errorLog",
                 "reconnect",
                 "reconnectInProgress",
-                "sessionResumption",
+                "resumedSession",
                 "secureRenegotiation",
                 "clientState",
                 "certificateRequested",
@@ -802,9 +822,11 @@ final class BehaviorValueToMaudeConverter {
                 "clientCertificateReq",
                 "newSessionTicketReq",
                 "earlyDataWait",
-                "postClientAuthRequested")) {
+                "postClientAuthRequested",
+                "nthHandshake")) {
             putAttribute(attributes, attribute);
         }
+        putAttribute(attributes, "resumedSession", "sessionResumption");
         putAttribute(attributes, "errorLog", "alert", "alert-description", "alertDescription");
         return Map.copyOf(attributes);
     }

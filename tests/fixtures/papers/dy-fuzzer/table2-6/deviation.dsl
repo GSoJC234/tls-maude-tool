@@ -1,0 +1,7 @@
+BehaviorDeviationSpecification:
+  - BehaviorId: duplicateSuitesOnResumption
+    Conditions: ruleLabel = buildClientHelloV3 and node = client and nthHandshake = 2
+    Modifications: setM(cipherSuites, [TLS_AES_128_GCM_SHA256, TLS_AES_128_GCM_SHA256, TLS_AES_128_GCM_SHA256, TLS_AES_128_GCM_SHA256, TLS_AES_128_GCM_SHA256, TLS_AES_128_GCM_SHA256, TLS_AES_128_GCM_SHA256, TLS_AES_128_GCM_SHA256, TLS_AES_128_GCM_SHA256, TLS_AES_128_GCM_SHA256, TLS_AES_128_GCM_SHA256, TLS_AES_128_GCM_SHA256, TLS_AES_128_GCM_SHA256])
+  - BehaviorId: duplicateSuitesAfterRetry
+    Conditions: ruleLabel = buildSecondClientHelloV3 and node = client and nthHandshake = 2
+    Modifications: setM(cipherSuites, [TLS_AES_128_GCM_SHA256, TLS_AES_128_GCM_SHA256, TLS_AES_128_GCM_SHA256, TLS_AES_128_GCM_SHA256, TLS_AES_128_GCM_SHA256, TLS_AES_128_GCM_SHA256, TLS_AES_128_GCM_SHA256, TLS_AES_128_GCM_SHA256, TLS_AES_128_GCM_SHA256, TLS_AES_128_GCM_SHA256, TLS_AES_128_GCM_SHA256, TLS_AES_128_GCM_SHA256, TLS_AES_128_GCM_SHA256])

@@ -1,4 +1,4 @@
-// Generated from Scenario.g4 by ANTLR 4.13.2
+// Generated from src/mta/scenario/antlr/Scenario.g4 by ANTLR 4.13.2
 
 package mta.scenario.antlr;
 
@@ -198,6 +198,12 @@ public interface ScenarioVisitor<T> extends ParseTreeVisitor<T> {
 	 * @return the visitor result
 	 */
 	T visitNamed_group_constant(ScenarioParser.Named_group_constantContext ctx);
+	/**
+	 * Visit a parse tree produced by {@link ScenarioParser#ec_point_format_constant}.
+	 * @param ctx the parse tree
+	 * @return the visitor result
+	 */
+	T visitEc_point_format_constant(ScenarioParser.Ec_point_format_constantContext ctx);
 	/**
 	 * Visit a parse tree produced by {@link ScenarioParser#psk_key_exchange_mode}.
 	 * @param ctx the parse tree

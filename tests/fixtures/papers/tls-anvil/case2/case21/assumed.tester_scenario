@@ -1,0 +1,13 @@
+accept(N1 . SI);
+v[0] := recv(N1 . SI);
+updateContext(N1 . SI, v[0], false);
+v[1] := getSessionId(v[0]);
+v[2] := generateRandom(nonce(N1 . SI, 0));
+v[3] := buildServerHello(N1 . SI, c[server-hello], c[TLS-12], c[TLS-ECDHE-RSA-WITH-AES-128-GCM-SHA256], v[2], c[valid], v[1], c[no-compression]);
+v[4] := buildRecord(N1 . SI, c[handshake], c[TLS-12], c[valid], v[3]);
+splitHandshakeRecord(N1 . SI, v[4], 1);
+updateContext(N1 . SI, v[4], true);
+send(N1 . SI, v[4]);
+v[5] := recv(N1 . SI);
+updateContext(N1 . SI, v[5], false);
+close(N1 . SI);

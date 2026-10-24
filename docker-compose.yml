@@ -1,11 +1,12 @@
 services:
   mta:
-    image: ${MTA_IMAGE:-maude-tls-attacker:mta-dsl}
+    image: ${MTA_IMAGE:-tls-maude-tool:dev}
     platform: linux/amd64
     entrypoint: ["/bin/bash", "/app/scripts/run-test.sh"]
     volumes:
       - ./scripts:/app/scripts:ro
       - ./work:/work
+      - ./tests/fixtures:/fixtures:ro
       - ./resources/cert:/certs:ro
       - ./resources/config:/app/resources/config:ro
     networks:

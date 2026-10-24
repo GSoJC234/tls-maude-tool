@@ -145,6 +145,9 @@ public class ScenarioTransformVisitor extends ScenarioBaseVisitor<String> {
             return visit(ctx.value());
         } else if (ctx.TID() != null) {
             return tidLiteral(ctx.TID().getText());
+        } else if (ctx.STRING_LITERAL() != null) {
+            String text = ctx.STRING_LITERAL().getText();
+            return javaStringLiteral(text.substring(1, text.length() - 1));
         } else if (ctx.nonce() != null){
             return visit(ctx.nonce());
         } else if (ctx.other_constant() != null){
@@ -523,6 +526,7 @@ public class ScenarioTransformVisitor extends ScenarioBaseVisitor<String> {
             case "secp256r1": return NamedGroup.title() + "." + NamedGroup.SECP256R1.name();
             case "secp384r1": return NamedGroup.title() + "." + NamedGroup.SECP384R1.name();
             case "secp521r1": return NamedGroup.title() + "." + NamedGroup.SECP521R1.name();
+            case "x25519": return NamedGroup.title() + "." + NamedGroup.ECDH_X25519.name();
             case "ffdhe2048": return NamedGroup.title() + "." + NamedGroup.FFDHE2048.name();
             case "ffdhe3072": return NamedGroup.title() + "." + NamedGroup.FFDHE3072.name();
             case "ffdhe4096": return NamedGroup.title() + "." + NamedGroup.FFDHE4096.name();
@@ -539,6 +543,14 @@ public class ScenarioTransformVisitor extends ScenarioBaseVisitor<String> {
             case "psk-dhe-ke": return PskKeyExchangeMode.title() + "." + PskKeyExchangeMode.PSK_DHE_KE.name();
             default: return "";
         }
+    }
+
+    @Override
+    public String visitEc_point_format_constant(ScenarioParser.Ec_point_format_constantContext ctx) {
+        return switch (ctx.getText()) {
+            case "uncompressed" -> ECPointFormat.title() + "." + ECPointFormat.UNCOMPRESSED.name();
+            default -> "";
+        };
     }
 
     @Override

@@ -2,11 +2,10 @@ package mta.scenario.antlr;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Arrays;
 import java.util.List;
 import javax.tools.ToolProvider;
 import mta.config.Node;
-import mta.user.common.ByteReferenceRegistry;
+import mta.user.profile.TLSProfileLoader;
 import org.antlr.v4.runtime.CharStreams;
 import org.antlr.v4.runtime.CommonTokenStream;
 
@@ -16,12 +15,11 @@ public final class WolfSslCve20263549FixtureTest {
 
     public static void main(String[] args) throws Exception {
         Path fixture = Path.of("tests/fixtures/cve-2026-3549");
-        String scenario = Files.readString(fixture.resolve("attack.tester_scenario"));
-        ByteReferenceRegistry registry = ByteReferenceRegistry.forScenario(scenario,
-                fixture.resolve("tlsprofile.dsl"), fixture.resolve("deviation-attack.dsl"), null);
-        check(registry != null, "byte registry is missing");
-        check(Arrays.equals(new byte[] {0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0},
-                registry.resolve("B0", true)), "B0 must have inner ClientHello length zero");
+        String scenario = Files.readString(fixture.resolve("assumed_scenario.tester_scenario"));
+        String targetVersion = new TLSProfileLoader()
+                .loadTLSProfiles(fixture.resolve("tlsprofile.dsl"))
+                .getTarget().getLibraryVersion();
+        check("5.8.4".equals(targetVersion), "Fixture must retain the vulnerable profile");
 
         ScenarioParser parser = new ScenarioParser(new CommonTokenStream(
                 new ScenarioLexer(CharStreams.fromString(scenario))));

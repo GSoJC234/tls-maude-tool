@@ -2,7 +2,9 @@ package mta.user.common;
 
 import mta.maude.module.GeneratedTestModuleSpec;
 import mta.maude.module.GeneratedTestModuleRenderer;
+import mta.maude.module.UserScenarioModuleBuilder;
 import mta.maude.module.renderer.BehaviorDeviationSpecificationRenderer;
+import mta.main.Main;
 import mta.scenario.antlr.ScenarioLexer;
 import mta.scenario.antlr.ScenarioParser;
 import mta.scenario.antlr.ScenarioTransformVisitor;
@@ -31,6 +33,9 @@ public final class ByteReferenceContractTest {
     public static void main(String[] args) throws Exception {
         testUserAssertionAndHexSyntax();
         testEveryProfileValuePositionCanBeLowered();
+        testProfileRejectsInvalidByte();
+        testModuleWithoutBehaviorDeviation();
+        testGenerateUserCliWithoutBehaviorDeviation();
         testMixedNormalization();
         testClientKeyExchangeWireFields();
         testExternalPskKeyAndWireIdentity();
@@ -65,11 +70,11 @@ public final class ByteReferenceContractTest {
                     PrivateKeyType: byte("05")
                     CertificateSignatureAlgorithm: byte("06")
                     Version: byte("07")
-                    CipherSuites: [byte("08"), invalidByte("09")]
+                    CipherSuites: [byte("08"), byte("09")]
                     SupportedGroups: [secp256r1, byte("0a")]
                     Renegotiation: byte("0b")
                     Port: byte("0c")
-                    UnmodeledValue: invalidByte("0d")
+                    UnmodeledValue: byte("0d")
                   target:
                     TestRole: Target
                     TLSRole: Server
@@ -93,9 +98,55 @@ public final class ByteReferenceContractTest {
                 }
             }
         }
-        check("invalidByteRef(B8)".equals(spec.getTlsProfiles().getTester()
+        check("byteRef(B8)".equals(spec.getTlsProfiles().getTester()
                         .getRawFields().get("CipherSuites").get(1).source()),
-                "invalidByte must retain its asserted constructor independently of the file");
+                "TLSProfile byte values must retain the valid constructor");
+    }
+
+    private static void testProfileRejectsInvalidByte() throws Exception {
+        Path dir = Files.createTempDirectory("mta-profile-invalid-byte-");
+        Path scalar = writeOrdinaryProfile(dir.resolve("scalar.dsl"),
+                "    UnmodeledValue: invalidByte(\"00\")\n", "");
+        Path nested = writeOrdinaryProfile(dir.resolve("nested.dsl"),
+                "    CipherSuites: [TLS_RSA_WITH_AES_128_CBC_SHA, invalidByte(\"00\")]\n", "");
+        TLSProfileLoader loader = new TLSProfileLoader();
+        expectIllegal(() -> loader.loadTLSProfiles(scalar));
+        expectIllegal(() -> loader.loadTLSProfiles(nested));
+    }
+
+    private static void testModuleWithoutBehaviorDeviation() throws Exception {
+        Path dir = Files.createTempDirectory("mta-profile-only-module-");
+        writeOrdinaryProfile(dir.resolve("tlsprofile.dsl"),
+                "    ExternalPSKKey: byte(\"0041\")\n", "");
+        Files.writeString(dir.resolve("scenario.dsl"), "ScenarioProperty: any\n");
+        GeneratedTestModuleSpec spec = new UserScenarioModuleBuilder().fromDirectory(dir);
+        check(spec.getBehaviorDeviationSpecification().getBehaviorSpecs().isEmpty(),
+                "Missing BehaviorDeviation must produce an empty specification");
+        assertBytes(new byte[] {0, 0x41}, spec.getByteReferences().resolve("B0", false));
+    }
+
+    private static void testGenerateUserCliWithoutBehaviorDeviation() throws Exception {
+        Path dir = Files.createTempDirectory("mta-profile-only-cli-");
+        Path profile = writeOrdinaryProfile(dir.resolve("tlsprofile.dsl"),
+                "    CipherSuites: byte(\"0041\")\n", "");
+        Path scenario = dir.resolve("scenario.dsl");
+        Files.writeString(scenario, "ScenarioProperty: any\n");
+
+        // A stub is sufficient here: the CLI must generate its module and pass it
+        // to Maude before the returned result is extracted.
+        Path maude = dir.resolve("maude-stub");
+        Files.writeString(maude, "#!/bin/sh\ncat >/dev/null\nprintf 'result List{Scen}: []\\n'\n");
+        check(maude.toFile().setExecutable(true), "could not make Maude stub executable");
+
+        for (String mode : List.of("--generate-user", "--generate")) {
+            Path output = dir.resolve(mode.substring(2));
+            Main.main(new String[] {mode, profile.toString(), "--no-deviation", scenario.toString(),
+                    output.toString(), maude.toString()});
+            String module = Files.readString(output.resolve("generated-scenario.maude"));
+            check(module.contains("byteRef(B0)") && module.contains("TLSProfile.tester.CipherSuites"),
+                    mode + " lost the profile byte reference");
+            check(module.contains(" = empty ."), mode + " did not produce an empty deviation set");
+        }
     }
 
     private static void testMixedNormalization() {
@@ -278,6 +329,11 @@ public final class ByteReferenceContractTest {
         ByteReferenceRegistry registry = ByteReferenceRegistry.forScenario(
                 scen, profile, behavior, null);
         assertBytes(new byte[] {0, 0x41}, registry.resolve("B0", false));
+        ByteReferenceRegistry profileOnly = ByteReferenceRegistry.forScenario(
+                scen, profile, null, null);
+        assertBytes(new byte[] {0, 0x41}, profileOnly.resolve("B0", false));
+        check(profileOnly.entries().size() == 1,
+                "TLSProfile byte values must not require a BehaviorDeviation file");
         check(ByteReferenceRegistry.forScenario("v[1] := close(N1 . CI);", null, null, null) == null,
                 "Scen without byte references must not require the DSL inputs");
         expectIllegal(() -> ByteReferenceRegistry.forScenario(scen, null, behavior, null));
