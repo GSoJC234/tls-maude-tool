@@ -8,6 +8,7 @@ services:
       - ./work:/work
       - ./tests/fixtures:/fixtures:ro
       - ./resources/cert:/certs:ro
+      - ../TLS-Library/resources/cert/cve-2026-6412:/certs/cve-2026-6412:ro
       - ./resources/config:/app/resources/config:ro
     networks:
       - tls-test
@@ -49,6 +50,7 @@ services:
     volumes:
       - ./work:/work
       - ./resources/cert:/certs:ro
+      - ../TLS-Library/resources/cert/cve-2026-6412:/certs/cve-2026-6412:ro
     networks:
       - tls-test
 
