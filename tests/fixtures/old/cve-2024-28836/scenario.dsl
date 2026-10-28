@@ -1,0 +1,3 @@
+
+ScenarioProperty:
+  anyStep*
