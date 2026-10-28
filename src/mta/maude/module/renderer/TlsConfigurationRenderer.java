@@ -172,6 +172,7 @@ public class TlsConfigurationRenderer {
             case "Version" -> "iversion";
             case "CipherSuites" -> "icipherSuites";
             case "Compressions" -> "icompressions";
+            case "ECPointFormats" -> "iec-point-formats";
             case "ClientCertificateTypes" -> "icertificateTypes";
             case "ClientCertificateAlgos" -> "icertificateAlgos";
             case "SupportedVersions" -> "isupported-versions";
@@ -184,7 +185,12 @@ public class TlsConfigurationRenderer {
             case "SecureRenegotiation" -> "isecureRenegotiation";
             case "NewSessionTicketReq", "NewSessionTicketRequest" -> "inewSessionTicketReq";
             case "NewSessionTicketWait" -> "inewSessionTicketWait";
+            case "NewSessionTicketSize" -> "inewSessionTicketSize";
             case "AppDataEchoBeforeNST" -> "iappDataEchoBeforeNST";
+            // The model's existing flag enables post-handshake application exchange
+            // regardless of where NewSessionTicket appears in the sequence.
+            case "AppDataEchoAfterHandshake" -> "iappDataEchoBeforeNST";
+            case "ApplicationDataPayload" -> "iapplicationDataPayload";
             case "Reconnect" -> "ireconnect";
             case "EarlyDataReq", "EarlyDataRequest" -> "iearlyDataReq";
             case "EarlyDataWait" -> "iearlyDataWait";
@@ -206,6 +212,7 @@ public class TlsConfigurationRenderer {
                     "NewSessionTicketRequest",
                     "NewSessionTicketWait",
                     "AppDataEchoBeforeNST",
+                    "AppDataEchoAfterHandshake",
                     "Reconnect",
                     "EarlyDataReq",
                     "EarlyDataRequest",
@@ -246,6 +253,8 @@ public class TlsConfigurationRenderer {
                 case "self" -> profileTId(profiles.getProfile(profileName));
                 case "tester" -> profileTId(profileByTestRole(profiles, TestRole.Tester));
                 case "target" -> profileTId(profileByTestRole(profiles, TestRole.Target));
+                case "client" -> CLIENT_TID;
+                case "server" -> SERVER_TID;
                 default -> atom.text();
             };
         }

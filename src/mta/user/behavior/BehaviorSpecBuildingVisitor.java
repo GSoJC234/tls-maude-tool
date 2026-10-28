@@ -188,6 +188,14 @@ public class BehaviorSpecBuildingVisitor extends BehaviorSpecBaseVisitor<Object>
         if (ctx.DELAY() != null) {
             return new BehaviorModificationSpec.Delay((UserTerm) visit(terms.get(0)));
         }
+        if (ctx.INJECT() != null) {
+            return new BehaviorModificationSpec.Inject((UserTerm) visit(terms.get(0)));
+        }
+        if (ctx.REORDER() != null) {
+            return new BehaviorModificationSpec.Reorder(
+                    (UserTerm) visit(terms.get(0)),
+                    (UserTerm) visit(terms.get(1)));
+        }
         return new BehaviorModificationSpec.Skip();
     }
 

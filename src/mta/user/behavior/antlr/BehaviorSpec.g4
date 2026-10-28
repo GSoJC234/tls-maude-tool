@@ -86,6 +86,8 @@ modificationCall
     | NOCHECK LPAREN term RPAREN
     | SKIP_KW LPAREN? RPAREN?
     | DELAY LPAREN term RPAREN
+    | INJECT LPAREN term RPAREN
+    | REORDER LPAREN term COMMA term RPAREN
     ;
 
 term
@@ -209,6 +211,14 @@ DELAY
     : 'delay'
     ;
 
+INJECT
+    : 'inject'
+    ;
+
+REORDER
+    : 'reorder'
+    ;
+
 MAUDE
     : 'maude'
     ;
@@ -275,7 +285,8 @@ PARAMETER_REF
     ;
 
 NUMBER
-    : [0-9]+
+    : '0' [xX] HEX+
+    | [0-9]+
     ;
 
 STRING

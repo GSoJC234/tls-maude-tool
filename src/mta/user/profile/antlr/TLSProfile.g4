@@ -132,7 +132,8 @@ RBRACE
     ;
 
 NUMBER
-    : [0-9]+
+    : '0' [xX] HEX+
+    | [0-9]+
     ;
 
 STRING

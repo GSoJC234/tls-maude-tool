@@ -141,6 +141,40 @@ public interface BehaviorModificationSpec {
         }
     }
 
+    record Inject(UserTerm messageType) implements BehaviorModificationSpec {
+        public Inject {
+            Objects.requireNonNull(messageType, "messageType must not be null");
+        }
+
+        @Override
+        public Set<String> parameterRefs() {
+            return messageType.parameterRefs();
+        }
+
+        @Override
+        public BehaviorModificationSpec substitute(Map<String, UserTerm> bindings) {
+            return new Inject(messageType.substitute(bindings));
+        }
+    }
+
+    record Reorder(UserTerm firstHandshakeType, UserTerm secondHandshakeType)
+            implements BehaviorModificationSpec {
+        public Reorder {
+            Objects.requireNonNull(firstHandshakeType, "firstHandshakeType must not be null");
+            Objects.requireNonNull(secondHandshakeType, "secondHandshakeType must not be null");
+        }
+
+        @Override
+        public Set<String> parameterRefs() {
+            return refs(firstHandshakeType, secondHandshakeType);
+        }
+
+        @Override
+        public BehaviorModificationSpec substitute(Map<String, UserTerm> bindings) {
+            return new Reorder(firstHandshakeType.substitute(bindings), secondHandshakeType.substitute(bindings));
+        }
+    }
+
     private static Set<String> refs(UserTerm first, UserTerm second) {
         Set<String> refs = new LinkedHashSet<String>();
         refs.addAll(first.parameterRefs());

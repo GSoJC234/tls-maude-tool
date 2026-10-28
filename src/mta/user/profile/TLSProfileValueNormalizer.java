@@ -74,6 +74,7 @@ public final class TLSProfileValueNormalizer {
             "NewSessionTicketRequest",
             "NewSessionTicketWait",
             "AppDataEchoBeforeNST",
+            "AppDataEchoAfterHandshake",
             "Reconnect",
             "EarlyDataReq",
             "EarlyDataRequest",
@@ -301,6 +302,7 @@ public final class TLSProfileValueNormalizer {
             case "Version" -> normalizeScalar(fieldName, values, TLSProfileValueNormalizer::normalizeProtocolVersion);
             case "CipherSuites" -> normalizeEach(fieldName, values, TLSProfileValueNormalizer::normalizeCipherSuite);
             case "Compressions" -> normalizeEach(fieldName, values, TLSProfileValueNormalizer::normalizeCompressionMethod);
+            case "ECPointFormats" -> normalizeEach(fieldName, values, TLSProfileValueNormalizer::normalizeEcPointFormat);
             case "ClientCertificateTypes" ->
                     normalizeEach(fieldName, values, TLSProfileValueNormalizer::normalizeCertificateType);
             case "ClientCertificateAlgos", "SignatureAlgorithms" ->
@@ -312,6 +314,8 @@ public final class TLSProfileValueNormalizer {
                     normalizeEach(fieldName, values, TLSProfileValueNormalizer::normalizePskKeyExchangeMode);
             case "KeyUpdateReqType", "KeyUpdateRequestType" ->
                     normalizeScalar(fieldName, values, TLSProfileValueNormalizer::normalizeKeyUpdateRequestType);
+            case "ApplicationDataPayload" ->
+                    normalizeScalar(fieldName, values, (name, value) -> value);
             default -> List.copyOf(values);
         };
     }
@@ -454,6 +458,14 @@ public final class TLSProfileValueNormalizer {
             throw profileViolation(fieldName, token, "expected a supported RFC named group name");
         }
         return atom(key);
+    }
+
+    private static UserTerm normalizeEcPointFormat(String fieldName, UserTerm value) {
+        String token = atomText(fieldName, value);
+        if (!"uncompressed".equals(token)) {
+            throw profileViolation(fieldName, token, "expected uncompressed");
+        }
+        return atom(token);
     }
 
     private static UserTerm normalizePskKeyExchangeMode(String fieldName, UserTerm value) {

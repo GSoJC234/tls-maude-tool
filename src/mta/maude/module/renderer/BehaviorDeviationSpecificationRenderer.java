@@ -14,6 +14,7 @@ public class BehaviorDeviationSpecificationRenderer {
     private final BehaviorSpecExpander expander;
     private final ActionExpressionRenderer actionExpressionRenderer;
     private final BehaviorValueToMaudeConverter behaviorValueToMaudeConverter;
+    private final MaudeUserTermRenderer termRenderer;
 
     public BehaviorDeviationSpecificationRenderer() {
         this(new BehaviorSpecExpander(), new ActionExpressionRenderer(), new MaudeUserTermRenderer());
@@ -25,6 +26,7 @@ public class BehaviorDeviationSpecificationRenderer {
         this.expander = expander;
         this.actionExpressionRenderer = actionExpressionRenderer;
         this.behaviorValueToMaudeConverter = new BehaviorValueToMaudeConverter(termRenderer);
+        this.termRenderer = termRenderer;
     }
 
     public String renderEq(String opName, BehaviorDeviationSpecification specification) {
@@ -129,6 +131,16 @@ public class BehaviorDeviationSpecificationRenderer {
                     "current Maude behavior semantics do not apply delay("
                             + delay.handshakeType().source()
                             + ")");
+        }
+        if (modification instanceof BehaviorModificationSpec.Inject inject) {
+            return "inject(" + termRenderer.renderTerm(inject.messageType()) + ")";
+        }
+        if (modification instanceof BehaviorModificationSpec.Reorder reorder) {
+            return "reorder("
+                    + behaviorValueToMaudeConverter.renderHandshakeType(reorder.firstHandshakeType())
+                    + ", "
+                    + behaviorValueToMaudeConverter.renderHandshakeType(reorder.secondHandshakeType())
+                    + ")";
         }
         if (modification instanceof BehaviorModificationSpec.RawMaude rawMaude) {
             return rawMaude.text();

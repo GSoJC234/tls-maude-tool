@@ -1,5 +1,6 @@
 package mta.user.common;
 
+import java.math.BigInteger;
 import java.util.List;
 
 /** User-authored byte values.  The invalid spelling is an assertion, not a validation result. */
@@ -11,6 +12,27 @@ public final class ByteValueSyntax {
     public static boolean isByteValue(UserTerm term) {
         return term instanceof UserTerm.Call call
                 && ("byte".equals(call.name()) || "invalidByte".equals(call.name()));
+    }
+
+    public static boolean isHexNumberByteValue(UserTerm term) {
+        return term instanceof UserTerm.Call call
+                && isByteValue(term)
+                && call.arguments().size() == 1
+                && call.arguments().get(0) instanceof UserTerm.Atom atom
+                && atom.text().matches("0[xX][0-9a-fA-F]+");
+    }
+
+    /** Interpret a hex byte literal as a numeric size, not as its byte count. */
+    public static int parseTicketSize(UserTerm term) {
+        if (!isHexNumberByteValue(term)) {
+            throw new IllegalArgumentException("Ticket size expects byte(0x...) or invalidByte(0x...)");
+        }
+        String hex = ((UserTerm.Atom) ((UserTerm.Call) term).arguments().get(0)).text().substring(2);
+        BigInteger size = new BigInteger(hex, 16);
+        if (size.compareTo(BigInteger.valueOf(0xFFFF)) <= 0) {
+            return size.intValue();
+        }
+        throw new IllegalArgumentException("Ticket size must fit the TLS uint16 length field: " + term.source());
     }
 
     public static boolean containsByteValue(UserTerm term) {
@@ -83,15 +105,26 @@ public final class ByteValueSyntax {
 
     public static ByteValue parse(UserTerm term) {
         if (!(term instanceof UserTerm.Call call) || !isByteValue(term)) {
-            throw new IllegalArgumentException("Expected byte(\"hex\") or invalidByte(\"hex\")");
+            throw new IllegalArgumentException("Expected byte/invalidByte with quoted hex or a 0x hex number");
         }
-        if (call.arguments().size() != 1
-                || !(call.arguments().get(0) instanceof UserTerm.StringLiteral literal)) {
-            throw new IllegalArgumentException(call.name() + " expects exactly one quoted hexadecimal string");
+        if (call.arguments().size() != 1) {
+            throw new IllegalArgumentException(call.name() + " expects exactly one hexadecimal argument");
         }
-        String hex = literal.value();
+        UserTerm argument = call.arguments().get(0);
+        String hex;
+        if (argument instanceof UserTerm.StringLiteral literal) {
+            hex = literal.value();
+        } else if (isHexNumberByteValue(term)) {
+            hex = ((UserTerm.Atom) argument).text().substring(2);
+            if ((hex.length() & 1) != 0) {
+                hex = "0" + hex;
+            }
+        } else {
+            throw new IllegalArgumentException(call.name()
+                    + " expects a quoted hexadecimal string or an unquoted 0x hex number");
+        }
         if ((hex.length() & 1) != 0 || !hex.matches("[0-9a-fA-F]*")) {
-            throw new IllegalArgumentException(call.name() + " expects an even-length hexadecimal string without 0x");
+            throw new IllegalArgumentException(call.name() + " expects an even-length quoted hexadecimal string");
         }
         byte[] bytes = new byte[hex.length() / 2];
         for (int index = 0; index < bytes.length; index++) {

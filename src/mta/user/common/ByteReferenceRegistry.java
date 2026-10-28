@@ -102,8 +102,12 @@ public final class ByteReferenceRegistry {
             for (Map.Entry<String, List<UserTerm>> field : profile.getRawFields().entrySet()) {
                 List<UserTerm> lowered = new ArrayList<>();
                 for (int index = 0; index < field.getValue().size(); index++) {
-                    lowered.add(lowerTerm(field.getValue().get(index),
-                            "TLSProfile." + profileEntry.getKey() + "." + field.getKey() + "[" + index + "]"));
+                    UserTerm value = field.getValue().get(index);
+                    lowered.add("NewSessionTicketSize".equals(field.getKey())
+                            && ByteValueSyntax.isHexNumberByteValue(value)
+                            ? new UserTerm.Atom(Integer.toString(ByteValueSyntax.parseTicketSize(value)))
+                            : lowerTerm(value, "TLSProfile." + profileEntry.getKey() + "."
+                                    + field.getKey() + "[" + index + "]"));
                 }
                 profile.putRawField(field.getKey(), lowered);
                 if ("CertificateSignatureAlgorithm".equals(field.getKey()) && lowered.size() == 1) {
@@ -169,7 +173,17 @@ public final class ByteReferenceRegistry {
             rejectRawByteLiteral(raw.text(), location);
         }
         if (modification instanceof BehaviorModificationSpec.SetMessage set) {
-            return new BehaviorModificationSpec.SetMessage(set.field(), lowerTerm(set.value(), location + ".value"));
+            UserTerm value = set.value();
+            if (set.field() instanceof UserTerm.Atom field
+                    && "newSessionTicketSize".equals(field.text())
+                    && ByteValueSyntax.isHexNumberByteValue(value)) {
+                // The scenario generator consumes a numeric size; the DSL spelling
+                // records whether the author considers that size valid or invalid.
+                value = new UserTerm.Atom(Integer.toString(ByteValueSyntax.parseTicketSize(value)));
+            } else {
+                value = lowerTerm(value, location + ".value");
+            }
+            return new BehaviorModificationSpec.SetMessage(set.field(), value);
         }
         if (modification instanceof BehaviorModificationSpec.SetFeature set) {
             return new BehaviorModificationSpec.SetFeature(set.field(), lowerTerm(set.value(), location + ".value"));
@@ -182,6 +196,14 @@ public final class ByteReferenceRegistry {
         }
         if (modification instanceof BehaviorModificationSpec.Delay delay) {
             return new BehaviorModificationSpec.Delay(lowerTerm(delay.handshakeType(), location + ".handshakeType"));
+        }
+        if (modification instanceof BehaviorModificationSpec.Inject inject) {
+            return new BehaviorModificationSpec.Inject(lowerTerm(inject.messageType(), location + ".messageType"));
+        }
+        if (modification instanceof BehaviorModificationSpec.Reorder reorder) {
+            return new BehaviorModificationSpec.Reorder(
+                    lowerTerm(reorder.firstHandshakeType(), location + ".firstHandshakeType"),
+                    lowerTerm(reorder.secondHandshakeType(), location + ".secondHandshakeType"));
         }
         return modification;
     }
