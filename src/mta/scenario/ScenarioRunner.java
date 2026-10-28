@@ -12,6 +12,9 @@ import mta.user.common.ByteReferenceRegistry;
 import org.antlr.v4.runtime.CharStream;
 import org.antlr.v4.runtime.CharStreams;
 import org.antlr.v4.runtime.CommonTokenStream;
+import org.antlr.v4.runtime.BaseErrorListener;
+import org.antlr.v4.runtime.RecognitionException;
+import org.antlr.v4.runtime.Recognizer;
 import org.antlr.v4.runtime.tree.ParseTree;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.LoggerContext;
@@ -261,8 +264,21 @@ public class ScenarioRunner {
     private String scenarioTransform(String input, List<Node> nodeList) {
         CharStream charStream = CharStreams.fromString(input);
         ScenarioLexer lexer = new ScenarioLexer(charStream);
+        BaseErrorListener failOnSyntaxError = new BaseErrorListener() {
+            @Override
+            public void syntaxError(Recognizer<?, ?> recognizer, Object offendingSymbol,
+                                    int line, int charPositionInLine, String message,
+                                    RecognitionException cause) {
+                throw new IllegalArgumentException("Invalid tester scenario at " + line + ":"
+                        + (charPositionInLine + 1) + ": " + message, cause);
+            }
+        };
+        lexer.removeErrorListeners();
+        lexer.addErrorListener(failOnSyntaxError);
         CommonTokenStream tokens = new CommonTokenStream(lexer);
         ScenarioParser parser = new ScenarioParser(tokens);
+        parser.removeErrorListeners();
+        parser.addErrorListener(failOnSyntaxError);
 
         ParseTree tree = parser.program();
 

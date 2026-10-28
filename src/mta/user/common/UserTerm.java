@@ -108,6 +108,9 @@ public interface UserTerm {
     record Call(String name, List<UserTerm> arguments) implements UserTerm {
         public Call {
             Objects.requireNonNull(name, "name must not be null");
+            if ("repeatByte".equals(name)) {
+                throw new IllegalArgumentException("repeatByte(...) is unsupported; use byte(\"hex\")");
+            }
             arguments = immutableCopy(arguments);
         }
 

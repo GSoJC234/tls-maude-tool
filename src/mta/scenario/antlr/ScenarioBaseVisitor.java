@@ -48,6 +48,13 @@ public class ScenarioBaseVisitor<T> extends AbstractParseTreeVisitor<T> implemen
 	 * <p>The default implementation returns the result of calling
 	 * {@link #visitChildren} on {@code ctx}.</p>
 	 */
+	@Override public T visitHex_bytes_call(ScenarioParser.Hex_bytes_callContext ctx) { return visitChildren(ctx); }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation returns the result of calling
+	 * {@link #visitChildren} on {@code ctx}.</p>
+	 */
 	@Override public T visitCertificate_entry_status_request_call(ScenarioParser.Certificate_entry_status_request_callContext ctx) { return visitChildren(ctx); }
 	/**
 	 * {@inheritDoc}

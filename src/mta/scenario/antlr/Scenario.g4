@@ -18,7 +18,12 @@ assignment
 
 functionCall
     : certificate_entry_status_request_call
+    | hex_bytes_call
     | function_name '(' argumentList? ')'
+    ;
+
+hex_bytes_call:
+    BYTES LPAREN HEX_BYTES_LITERAL RPAREN
     ;
 
 certificate_entry_status_request_call
@@ -53,7 +58,7 @@ nonce:
     | zeroNonce=ZERO_NONCE
     ;
 
-expr: functionCall;
+expr: functionCall | byte_reference;
 
 function_name:
     'checkConnection' | 'connect' | 'accept'
@@ -71,7 +76,7 @@ function_name:
     | 'buildCertificate' | 'buildCertificateVerify' | 'buildCertificateRequest' | 'buildChangeCipherSpec' | BUILD_HEARTBEAT | 'buildFinished' | 'buildAlert' | 'buildNewSessionTicket' | 'buildServerHelloDone'
     | 'buildRecord' | 'splitHandshakeRecord' | 'fragmentHandshakeRecord' | 'genCertificatePrivateKey' | 'getCertificate' | 'changeCertificate' | 'reEncryptRSAClientKeyExchange'
     | BUILD_CLIENT_KEY_EXCHANGE | GENERATE_PRE_MASTER_SECRET
-    | 'buildInvalidPaddingRSAClientKeyExchange' | 'changeVerifyData' | 'changeProtocolVersion' | 'encrypt' | 'decrypt' | 'generateRandom' | BYTES | REPEAT_BYTE | 'close'
+    | 'buildInvalidPaddingRSAClientKeyExchange' | 'changeVerifyData' | 'changeProtocolVersion' | 'encrypt' | 'decrypt' | 'generateRandom' | BYTES | 'close'
     | 'generateTicket' | 'generatePSK' | 'setUpPSK' | SET_TICKET_AGE_MILLIS | 'generateEmptyCertificate' | 'generateVerifyData'
     | 'addRenegotiationInfoExtension' | 'addCKSExtension' | 'addSessionTicketExtension' | 'addECHExtension' | BUILD_APPLICATION_DATA | ADD_OID_FILTERS_EXTENSION
     ;
@@ -245,6 +250,7 @@ extended_key_usage_value:
 
 // LEXER RULES
 TID: [A-Za-z0-9_-]+ ( [ \t\r\n]* '.' [ \t\r\n]* [A-Za-z0-9_-]+ )+ ;
+HEX_BYTES_LITERAL: '0' [xX] [0-9a-fA-F]+;
 NAT: [0-9]+;
 SEMI: ';';
 LPAREN: '(';
@@ -272,7 +278,6 @@ BUILD_CLIENT_KEY_EXCHANGE: 'buildClientKeyExchange';
 ADD_HEARTBEAT_EXTENSION: 'addHeartbeatExtension';
 BUILD_HEARTBEAT: 'buildHeartbeat';
 BYTES: 'bytes';
-REPEAT_BYTE: 'repeatByte';
 HEARTBEAT_CONTENT_TYPE: 'heartbeat';
 BYTE_REF: 'byteRef';
 INVALID_BYTE_REF: 'invalidByteRef';

@@ -37,6 +37,12 @@ public interface ScenarioVisitor<T> extends ParseTreeVisitor<T> {
 	 */
 	T visitFunctionCall(ScenarioParser.FunctionCallContext ctx);
 	/**
+	 * Visit a parse tree produced by {@link ScenarioParser#hex_bytes_call}.
+	 * @param ctx the parse tree
+	 * @return the visitor result
+	 */
+	T visitHex_bytes_call(ScenarioParser.Hex_bytes_callContext ctx);
+	/**
 	 * Visit a parse tree produced by {@link ScenarioParser#certificate_entry_status_request_call}.
 	 * @param ctx the parse tree
 	 * @return the visitor result

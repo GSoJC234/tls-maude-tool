@@ -43,8 +43,8 @@ public interface Protocol {
     Variable constant(ClientKeyExchangeField field);
     /** Supplies an exact byte sequence without depending on TLS-Attacker defaults. */
     Variable bytes(int... values);
-    /** Supplies a repeated byte, including zero-length payloads and padding. */
-    Variable repeatByte(int value, int count);
+    /** Supplies an exact byte sequence from an even-length 0x hexadecimal literal. */
+    Variable bytesFromHex(String literal);
     /** Generates a random SessionID payload of the requested byte length. */
     Variable sessionId(int size);
     /** Generates a random SessionID payload using 32 bytes as the size-category baseline. */

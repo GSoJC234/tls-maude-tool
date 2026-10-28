@@ -37,6 +37,9 @@ public class ScenarioTransformVisitor extends ScenarioBaseVisitor<String> {
         if (ctx.certificate_entry_status_request_call() != null) {
             return visit(ctx);
         }
+        if (ctx.hex_bytes_call() != null) {
+            return visit(ctx);
+        }
         final String name = ctx.function_name().getText();
         if ("accept".equals(name) || "connect".equals(name)) {
             Node node = nodeList.get(0);
@@ -67,6 +70,9 @@ public class ScenarioTransformVisitor extends ScenarioBaseVisitor<String> {
         if (ctx.certificate_entry_status_request_call() != null) {
             return visit(ctx.certificate_entry_status_request_call());
         }
+        if (ctx.hex_bytes_call() != null) {
+            return visit(ctx.hex_bytes_call());
+        }
         StringBuilder sb = new StringBuilder();
         sb.append("session").append(".").append(visit(ctx.function_name())).append("(");
         if(ctx.argumentList() != null) {
@@ -74,6 +80,11 @@ public class ScenarioTransformVisitor extends ScenarioBaseVisitor<String> {
         }
         sb.append(")");
         return sb.toString();
+    }
+
+    @Override
+    public String visitHex_bytes_call(ScenarioParser.Hex_bytes_callContext ctx) {
+        return "session.bytesFromHex(" + javaStringLiteral(ctx.HEX_BYTES_LITERAL().getText()) + ")";
     }
 
     @Override public String visitArgumentList(ScenarioParser.ArgumentListContext ctx) {
@@ -221,7 +232,9 @@ public class ScenarioTransformVisitor extends ScenarioBaseVisitor<String> {
 
     @Override
     public String visitExpr(ScenarioParser.ExprContext ctx) {
-        return visit(ctx.functionCall());
+        return ctx.byte_reference() != null
+                ? visit(ctx.byte_reference())
+                : visit(ctx.functionCall());
     }
 
     @Override

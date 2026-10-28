@@ -55,6 +55,8 @@ public final class ByteReferenceContractTest {
                 "invalidByte is a user assertion, even when its bytes are ordinary ASCII");
         expectIllegal(() -> ByteValueSyntax.parse(byteCall("byte", "0")));
         expectIllegal(() -> ByteValueSyntax.parse(byteCall("byte", "zz")));
+        expectIllegal(() -> new UserTerm.Call("repeatByte",
+                List.of(new UserTerm.Atom("0"), new UserTerm.Atom("16"))));
     }
 
     private static void testEveryProfileValuePositionCanBeLowered() throws Exception {
@@ -302,6 +304,12 @@ public final class ByteReferenceContractTest {
                 "scen translator lost the valid reference");
         check(generatedJava.contains("session.byteRef(\"B1\", true)"),
                 "scen translator lost the invalid reference");
+        ScenarioParser assignmentParser = new ScenarioParser(new CommonTokenStream(
+                new ScenarioLexer(CharStreams.fromString("v[0] := byteRef(B0);\n"))));
+        String assignmentJava = new ScenarioTransformVisitor().visit(assignmentParser.program());
+        check(assignmentParser.getNumberOfSyntaxErrors() == 0
+                        && assignmentJava.contains("Variable v0 = session.byteRef(\"B0\", false)"),
+                "scen translator rejected a byte reference assignment");
         ScenarioParser wrappedParser = new ScenarioParser(new CommonTokenStream(
                 new ScenarioLexer(CharStreams.fromString(
                         "v[1] := buildApplicationData(N1 . CI, c[byteRef(B0)]);\n"))));

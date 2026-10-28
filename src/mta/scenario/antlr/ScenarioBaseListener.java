@@ -67,6 +67,18 @@ public class ScenarioBaseListener implements ScenarioListener {
 	 *
 	 * <p>The default implementation does nothing.</p>
 	 */
+	@Override public void enterHex_bytes_call(ScenarioParser.Hex_bytes_callContext ctx) { }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 */
+	@Override public void exitHex_bytes_call(ScenarioParser.Hex_bytes_callContext ctx) { }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 */
 	@Override public void enterCertificate_entry_status_request_call(ScenarioParser.Certificate_entry_status_request_callContext ctx) { }
 	/**
 	 * {@inheritDoc}
@@ -386,6 +398,18 @@ public class ScenarioBaseListener implements ScenarioListener {
 	 * <p>The default implementation does nothing.</p>
 	 */
 	@Override public void exitNamed_group_constant(ScenarioParser.Named_group_constantContext ctx) { }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 */
+	@Override public void enterEc_point_format_constant(ScenarioParser.Ec_point_format_constantContext ctx) { }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 */
+	@Override public void exitEc_point_format_constant(ScenarioParser.Ec_point_format_constantContext ctx) { }
 	/**
 	 * {@inheritDoc}
 	 *

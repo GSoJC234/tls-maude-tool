@@ -77,7 +77,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.AbstractList;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import org.apache.logging.log4j.LogManager;
@@ -610,6 +609,30 @@ public class TLSSession implements Protocol {
         return new ConstantVariable<>(List.of(result));
     }
 
+    @Override
+    public Variable bytesFromHex(String literal) {
+        return new ConstantVariable<>(List.of(parseHexBytes(literal)));
+    }
+
+    public static byte[] parseHexBytes(String literal) {
+        if (literal == null || !literal.matches("0[xX][0-9a-fA-F]+")) {
+            throw new IllegalArgumentException("Expected hexadecimal bytes in 0x... form");
+        }
+        String hex = literal.substring(2);
+        if ((hex.length() & 1) != 0) {
+            throw new IllegalArgumentException("Hexadecimal bytes must have an even number of digits: " + literal);
+        }
+        int size = hex.length() / 2;
+        if (size > 0xFFFF) {
+            throw new IllegalArgumentException("Byte sequence length must be at most 65535: " + size);
+        }
+        byte[] result = new byte[size];
+        for (int i = 0; i < size; i++) {
+            result[i] = (byte) Integer.parseInt(hex.substring(i * 2, i * 2 + 2), 16);
+        }
+        return result;
+    }
+
     /** Resolve an opaque scen reference from the DSL bindings loaded for this run. */
     public Variable byteRef(String id, boolean invalid) {
         return new ConstantVariable<>(List.of(ScenarioExecutionContextHolder.resolveBytes(id, invalid)));
@@ -682,19 +705,6 @@ public class TLSSession implements Protocol {
             }
         }
         return (List<Integer>) items;
-    }
-
-    @Override
-    public Variable repeatByte(int value, int count) {
-        if (value < 0 || value > 0xFF) {
-            throw new IllegalArgumentException("Byte value must be between 0 and 255: " + value);
-        }
-        if (count < 0 || count > 0xFFFF) {
-            throw new IllegalArgumentException("Repeated byte count must be between 0 and 65535");
-        }
-        byte[] result = new byte[count];
-        Arrays.fill(result, (byte) value);
-        return new ConstantVariable<>(List.of(result));
     }
 
     @Override

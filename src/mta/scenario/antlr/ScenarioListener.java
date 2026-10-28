@@ -50,6 +50,16 @@ public interface ScenarioListener extends ParseTreeListener {
 	 */
 	void exitFunctionCall(ScenarioParser.FunctionCallContext ctx);
 	/**
+	 * Enter a parse tree produced by {@link ScenarioParser#hex_bytes_call}.
+	 * @param ctx the parse tree
+	 */
+	void enterHex_bytes_call(ScenarioParser.Hex_bytes_callContext ctx);
+	/**
+	 * Exit a parse tree produced by {@link ScenarioParser#hex_bytes_call}.
+	 * @param ctx the parse tree
+	 */
+	void exitHex_bytes_call(ScenarioParser.Hex_bytes_callContext ctx);
+	/**
 	 * Enter a parse tree produced by {@link ScenarioParser#certificate_entry_status_request_call}.
 	 * @param ctx the parse tree
 	 */
@@ -319,6 +329,16 @@ public interface ScenarioListener extends ParseTreeListener {
 	 * @param ctx the parse tree
 	 */
 	void exitNamed_group_constant(ScenarioParser.Named_group_constantContext ctx);
+	/**
+	 * Enter a parse tree produced by {@link ScenarioParser#ec_point_format_constant}.
+	 * @param ctx the parse tree
+	 */
+	void enterEc_point_format_constant(ScenarioParser.Ec_point_format_constantContext ctx);
+	/**
+	 * Exit a parse tree produced by {@link ScenarioParser#ec_point_format_constant}.
+	 * @param ctx the parse tree
+	 */
+	void exitEc_point_format_constant(ScenarioParser.Ec_point_format_constantContext ctx);
 	/**
 	 * Enter a parse tree produced by {@link ScenarioParser#psk_key_exchange_mode}.
 	 * @param ctx the parse tree
