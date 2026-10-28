@@ -2,6 +2,7 @@
 TLSProfiles:
   tester:
     TestRole: Tester
+    NodeId: N1.SI
     TLSRole: Server
     CACertificatePath: "/certs/ca-cert.pem"
     CertificatePath: "/certs/server-ecc-cert.pem"
@@ -13,6 +14,8 @@ TLSProfiles:
     Version: TLS12
     CipherSuites: [TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256]
     Compressions: [null]
+    SupportedGroups: [secp192r1]
+    SignatureAlgorithms: [ecdsa_secp256r1_sha256]
   target:
     TestRole: Target
     TLSRole: Client
@@ -29,3 +32,5 @@ TLSProfiles:
     Version: TLS12
     CipherSuites: [TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256]
     Compressions: [null]
+    SupportedGroups: [secp256r1, secp384r1]
+    SignatureAlgorithms: [ecdsa_secp256r1_sha256]

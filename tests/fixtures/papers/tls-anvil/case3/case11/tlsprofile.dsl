@@ -13,6 +13,16 @@ TLSProfiles:
     Version: TLS12
     CipherSuites: [TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256]
     Compressions: [null]
+    SignatureAlgorithms: [
+      rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256,
+      rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256,
+      rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256,
+      rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256,
+      rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256,
+      rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256,
+      rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256, rsa_sha256,
+      rsa_sha256, rsa_sha256
+    ]
   target:
     TestRole: Target
     TLSRole: Server

@@ -10,9 +10,12 @@ TLSProfiles:
     PrivateKeyType: rsa
     CertificateSignatureAlgorithm: {rsa,sha256}
     Version: TLS13
-    SupportedVersions: [TLS12, TLS13]
+    SupportedVersions: [TLS13, TLS12, TLS12, TLS12, TLS12, TLS12, TLS12, TLS12, TLS12, TLS12, TLS12, TLS12, TLS12, TLS12, TLS12, TLS12]
     CipherSuites: [TLS_AES_128_GCM_SHA256]
     Compressions: [null]
+    SupportedGroups: [secp256r1]
+    SignatureAlgorithms: [rsa_pss_rsae_sha256, ecdsa_secp256r1_sha256]
+    KeyShares: [secp256r1]
   target:
     TestRole: Target
     TLSRole: Server
@@ -30,3 +33,6 @@ TLSProfiles:
     SupportedVersions: [TLS12, TLS13]
     CipherSuites: [TLS_AES_128_GCM_SHA256]
     Compressions: [null]
+    SupportedGroups: [secp256r1]
+    SignatureAlgorithms: [rsa_pss_rsae_sha256]
+    KeyShares: [secp256r1]

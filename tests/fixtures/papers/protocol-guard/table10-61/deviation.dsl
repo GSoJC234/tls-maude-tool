@@ -1,4 +1,4 @@
 BehaviorDeviationSpecification:
-  - BehaviorId: tolerateTls13LegacyVersionWithSupportedVersions
-    Conditions: ruleLabel = processClientHelloV3 and node = server
-    Modifications: noCheck(10)
+  - BehaviorId: deviation1
+    Conditions: ruleLabel = buildClientHello and node = client
+    Modifications: setM(protocol, TLS13)

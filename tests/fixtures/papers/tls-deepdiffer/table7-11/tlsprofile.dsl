@@ -12,6 +12,8 @@ TLSProfiles:
     Version: TLS12
     CipherSuites: [TLS_RSA_WITH_AES_128_CBC_SHA]
     Compressions: [null]
+    SupportedGroups: [secp256r1]
+    SignatureAlgorithms: [rsa_pkcs1_sha256, ecdsa_secp256r1_sha256]
   target:
     TestRole: Target
     TLSRole: Server
@@ -28,3 +30,5 @@ TLSProfiles:
     Version: TLS12
     CipherSuites: [TLS_RSA_WITH_AES_128_CBC_SHA]
     Compressions: [null]
+    SupportedGroups: [secp256r1]
+    SignatureAlgorithms: [rsa_pkcs1_sha256]

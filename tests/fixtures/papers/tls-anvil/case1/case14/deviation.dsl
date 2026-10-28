@@ -1,6 +1,6 @@
-// TLS-Anvil Table 2 case14. Bind the raw record-header version 03 05 so the
-// tester scenario and target-side message use the same byte reference.
+// Bind the ClientHello record-header version to 03 05 (byteRef(B0) in the trace).
 BehaviorDeviationSpecification:
-  - BehaviorId: acceptAnyRecordVersionNumber_case14
-    Conditions: ruleLabel = processClientHello and node = server
+  // Original BehaviorId: useUnexpectedRecordVersion_case14
+  - BehaviorId: deviation1
+    Conditions: ruleLabel = buildClientHello and node = client
     Modifications: setM(version, byte("0305"))

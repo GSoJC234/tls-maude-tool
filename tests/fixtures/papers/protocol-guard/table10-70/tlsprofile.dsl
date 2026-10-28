@@ -10,13 +10,12 @@ TLSProfiles:
     PrivateKeyType: ecdsa
     CertificateSignatureAlgorithm: {ecdsa,sha256}
     Version: TLS13
-    CipherSuites: [TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256, TLS_AES_128_GCM_SHA256]
+    CipherSuites: [TLS_AES_128_GCM_SHA256]
     Compressions: [null]
-    SupportedVersions: [TLS13, TLS12]
-    SupportedGroups: [secp256r1, secp384r1]
+    SupportedVersions: [TLS13]
+    SupportedGroups: [secp256r1]
     KeyShares: [secp256r1]
-    SignatureAlgorithms: [ecdsa_secp256r1_sha256, rsa_pkcs1_sha256]
-    PSKKeyExchangeModes: [psk_dhe_ke]
+    SignatureAlgorithms: [ecdsa_secp256r1_sha256]
   target:
     TestRole: Target
     TLSRole: Server

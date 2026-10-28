@@ -12,6 +12,9 @@ TLSProfiles:
     Version: TLS12
     CipherSuites: [TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256]
     Compressions: [null]
+    SupportedGroups: [secp256r1]
+    SignatureAlgorithms: [rsa_pkcs1_sha256]
+    ClientApplicationData: byte("779af7ee9c61067ad12ab26eab53be98e08c730403dbacb5e8d2ea31c94cf0cb")
   target:
     TestRole: Target
     TLSRole: Server
@@ -28,3 +31,5 @@ TLSProfiles:
     Version: TLS12
     CipherSuites: [TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256]
     Compressions: [null]
+    SupportedGroups: [secp256r1]
+    SignatureAlgorithms: [rsa_pkcs1_sha256]

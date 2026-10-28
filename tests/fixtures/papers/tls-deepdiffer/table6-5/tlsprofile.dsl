@@ -12,6 +12,9 @@ TLSProfiles:
     Version: TLS12
     CipherSuites: [TLS_RSA_WITH_AES_128_CBC_SHA]
     Compressions: [null]
+    SignatureAlgorithms: [rsa_pkcs1_sha256]
+    ClientHelloSessionId: bytes(0x00)
+    ClientHelloSessionIdLength: 1
   target:
     CACertificatePath: "/certs/ca-cert.pem"
     TestRole: Target
@@ -28,3 +31,4 @@ TLSProfiles:
     Version: TLS12
     CipherSuites: [TLS_RSA_WITH_AES_128_CBC_SHA]
     Compressions: [null]
+    SignatureAlgorithms: [rsa_pkcs1_sha256]

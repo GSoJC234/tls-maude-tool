@@ -13,10 +13,16 @@ TLSProfiles:
     CipherSuites: [TLS_AES_128_GCM_SHA256]
     Compressions: [null]
     SupportedVersions: [TLS13]
-    SupportedGroups: [secp256r1, secp384r1]
+    SupportedGroups: [secp256r1]
     KeyShares: [secp256r1]
-    SignatureAlgorithms: [ecdsa_secp256r1_sha256, rsa_pkcs1_sha256]
+    SignatureAlgorithms: [ecdsa_secp256r1_sha256]
     PSKKeyExchangeModes: [psk_dhe_ke]
+    NewSessionTicketWait: true
+    Reconnect: true
+    EarlyDataReq: true
+    // EarlyDataStartHandshake scopes EarlyDataReq and this payload to CH2 only.
+    EarlyDataPayload: bytes(0x49443632)
+    EarlyDataStartHandshake: 2
   target:
     TestRole: Target
     TLSRole: Server
@@ -34,9 +40,10 @@ TLSProfiles:
     CipherSuites: [TLS_AES_128_GCM_SHA256]
     Compressions: [null]
     SupportedVersions: [TLS13]
-    SupportedGroups: [secp256r1, secp384r1]
+    SupportedGroups: [secp256r1]
     SignatureAlgorithms: [ecdsa_secp256r1_sha256, rsa_pkcs1_sha256]
     PSKKeyExchangeModes: [psk_dhe_ke]
     NewSessionTicketReq: true
     CertificateRequest: false
     EarlyData: true
+    EarlyDataWait: true

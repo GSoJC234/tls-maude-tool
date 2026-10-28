@@ -12,6 +12,7 @@ TLSProfiles:
     Version: TLS12
     CipherSuites: [TLS_RSA_WITH_AES_128_CBC_SHA]
     Compressions: [null]
+    ServerApplicationData: bytes(0x0000000000000000000000)
   target:
     CertificatePath: "/certs/client-rsa-cert.pem"
     PrivateKeyPath: "/certs/client-rsa-key.pem"

@@ -31,7 +31,7 @@ v[13] := encrypt(N1 . CI, v[12]);
 send(N1 . CI, v[13]);
 v[14] := recv(N1 . CI);
 updateContext(N1 . CI, v[14], false);
-v[15] := generateRandom(nonce(N1 . CI, 2));
+v[15] := byteRef(B0);
 v[16] := buildApplicationData(N1 . CI, v[15]);
 v[17] := buildRecord(N1 . CI, c[application-data], c[TLS-12], c[valid], v[16]);
 updateContext(N1 . CI, v[17], true);

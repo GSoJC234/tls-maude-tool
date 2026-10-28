@@ -1,4 +1,7 @@
 BehaviorDeviationSpecification:
-  - BehaviorId: acceptFinishedWithoutServerAuthentication
-    Conditions: ruleLabel = processEncryptedExtensionV3 and node = client
-    Modifications: setF(clientState, maude("V3C-SRV-CERT-VF"))
+  - BehaviorId: deviation1
+    Conditions: ruleLabel = buildServerCertificateV3 and node = server
+    Modifications: skip()
+  - BehaviorId: deviation2
+    Conditions: ruleLabel = buildServerCertificateVerifyV3 and node = server
+    Modifications: skip()

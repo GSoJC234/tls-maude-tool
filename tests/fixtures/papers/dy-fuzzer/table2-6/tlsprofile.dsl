@@ -12,6 +12,13 @@ TLSProfiles:
     Version: TLS13
     CipherSuites: [TLS_AES_128_GCM_SHA256]
     Compressions: [null]
+    SupportedGroups: [secp256r1]
+    SignatureAlgorithms: [rsa_pss_rsae_sha256]
+    SupportedVersions: [TLS13]
+    KeyShares: [secp256r1]
+    NewSessionTicketWait: true
+    Reconnect: true
+    ClientApplicationData: byte("e36fab801ea1c9ff94bd762a0da994ed597c4d4e2cdb3c559f194b10905d686e")
   target:
     CACertificatePath: "/certs/ca-cert.pem"
     CertificatePath: "/certs/server-rsa-cert.pem"
@@ -28,3 +35,11 @@ TLSProfiles:
     Version: TLS13
     CipherSuites: [TLS_AES_128_GCM_SHA256]
     Compressions: [null]
+    NewSessionTicketReq: true
+    HelloRetryRequest: true
+    SupportedGroups: [secp256r1]
+    SignatureAlgorithms: [rsa_pss_rsae_sha256]
+    SupportedVersions: [TLS13]
+    KeyShares: [secp256r1]
+    AppDataEchoBeforeNST: true
+    PSKKeyExchangeModes: [psk_dhe_ke]

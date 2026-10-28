@@ -35,7 +35,7 @@ v[16] := recv(N1 . CI);
 updateContext(N1 . CI, v[16], false);
 v[17] := recv(N1 . CI);
 updateContext(N1 . CI, v[17], false);
-v[18] := generateRandom(nonce(N1 . CI, 2));
+v[18] := byteRef(B0);
 v[19] := buildApplicationData(N1 . CI, v[18]);
 v[20] := buildRecord(N1 . CI, c[application-data], c[TLS-10], c[valid], v[19]);
 v[21] := encrypt(N1 . CI, v[20]);

@@ -12,6 +12,10 @@ TLSProfiles:
     Version: TLS13
     CipherSuites: [TLS_AES_128_GCM_SHA256]
     Compressions: [null]
+    SupportedVersions: [TLS13]
+    SupportedGroups: [secp256r1]
+    KeyShares: [secp256r1]
+    SignatureAlgorithms: [rsa_pss_rsae_sha256]
   target:
     TestRole: Target
     TLSRole: Server
@@ -29,3 +33,6 @@ TLSProfiles:
     Version: TLS13
     CipherSuites: [TLS_AES_128_GCM_SHA256]
     Compressions: [null]
+    SupportedVersions: [TLS13]
+    SupportedGroups: [secp256r1]
+    SignatureAlgorithms: [rsa_pss_rsae_sha256]

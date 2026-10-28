@@ -55,7 +55,7 @@ v[21] := buildRecord(N2 . CI, c[handshake], c[TLS-12], c[valid], v[18]);
 changeProtocolVersion(N2 . CI, c[TLS-13]);
 updateContext(N2 . CI, v[21], true);
 send(N2 . CI, v[21]);
-v[22] := buildEarlyData(N2 . CI, bytes(73,68,54,50));
+v[22] := buildEarlyData(N2 . CI, bytes(0x49443632));
 v[23] := buildRecord(N2 . CI, c[application-data], c[TLS-12], c[valid], v[22]);
 updateContext(N2 . CI, v[23], true);
 v[24] := encrypt(N2 . CI, v[23]);

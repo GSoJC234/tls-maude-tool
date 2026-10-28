@@ -1,7 +1,7 @@
 connect(N1 . CI);
 v[0] := generateRandom(nonce(N1 . CI, 0));
 v[1] := buildClientHello(N1 . CI, c[client-hello], c[TLS-12], c[valid], c[TLS-RSA-WITH-AES-128-CBC-SHA], v[0], c[sessionId(0)], c[sessionIdSize(0)], c[valid], c[no-compression]);
-addHeartbeatExtension(N1 . CI, bytes(1), v[1]);
+addHeartbeatExtension(N1 . CI, bytes(0x01), v[1]);
 addExtensionLen(N1 . CI, c[valid], v[1]);
 addHandshakeLen(N1 . CI, c[valid], v[1]);
 v[2] := buildRecord(N1 . CI, c[handshake], c[TLS-12], c[valid], v[1]);
@@ -33,7 +33,7 @@ v[16] := recv(N1 . CI);
 updateContext(N1 . CI, v[16], false);
 v[17] := recv(N1 . CI);
 updateContext(N1 . CI, v[17], false);
-v[18] := buildHeartbeat(N1 . CI, bytes(1), c[65535], bytes(65), repeatByte(0, 16));
+v[18] := buildHeartbeat(N1 . CI, bytes(0x01), c[65535], bytes(0x41), byteRef(B0));
 v[19] := buildRecord(N1 . CI, c[heartbeat], c[TLS-12], c[valid], v[18]);
 updateContext(N1 . CI, v[19], true);
 v[20] := encrypt(N1 . CI, v[19]);

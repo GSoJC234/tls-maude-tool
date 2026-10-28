@@ -13,10 +13,14 @@ TLSProfiles:
     Version: TLS12
     CipherSuites: [TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256]
     Compressions: [null]
+    SupportedGroups: [secp256r1]
+    SignatureAlgorithms: [rsa_pkcs1_sha256]
   target:
     TestRole: Target
     TLSRole: Server
     CertificateRequest: true
+    SupportedGroups: [secp256r1]
+    SignatureAlgorithms: [rsa_pkcs1_sha256]
     LibraryName: "LibreSSL"
     LibraryVersion: "3.2.3"
     LibraryPath: "/opt/libressl/bin/openssl"

@@ -2,6 +2,7 @@
 TLSProfiles:
   tester:
     TestRole: Tester
+    NodeId: N1.SI
     TLSRole: Server
     CACertificatePath: "/certs/ca-cert.pem"
     CertificatePath: "/certs/server-rsa-cert.pem"
@@ -13,6 +14,7 @@ TLSProfiles:
     Version: TLS12
     CipherSuites: [TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256]
     Compressions: [null]
+    splitHandshake: server-hello(1)
   target:
     TestRole: Target
     TLSRole: Client

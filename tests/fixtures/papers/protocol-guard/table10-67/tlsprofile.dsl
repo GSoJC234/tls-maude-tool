@@ -2,10 +2,11 @@ TLSProfiles:
   tester:
     TestRole: Tester
     TLSRole: Server
+    NodeId: N1.SI
     CACertificatePath: "/certs/ca-cert.pem"
-    CertificatePath: "/fixture/tlse-rsa-cert.pem"
-    PrivateKeyPath: "/fixture/tlse-rsa-key.pem"
-    CACertificateType: rsa
+    CertificatePath: "tlse-rsa-cert.pem"
+    PrivateKeyPath: "tlse-rsa-key.pem"
+    CACertificateType: ecdsa
     CertificateType: rsa
     PrivateKeyType: rsa
     CertificateSignatureAlgorithm: {ecdsa,sha256}
@@ -13,10 +14,9 @@ TLSProfiles:
     CipherSuites: [TLS_AES_128_GCM_SHA256]
     Compressions: [null]
     SupportedVersions: [TLS13]
-    SupportedGroups: [secp256r1, secp384r1]
+    SupportedGroups: [secp256r1]
     KeyShares: [secp256r1]
-    SignatureAlgorithms: [ecdsa_secp256r1_sha256, rsa_pkcs1_sha256]
-    PSKKeyExchangeModes: [psk_dhe_ke]
+    SignatureAlgorithms: [rsa_pkcs1_sha256, rsa_pss_rsae_sha256]
   target:
     TestRole: Target
     TLSRole: Client
@@ -26,7 +26,7 @@ TLSProfiles:
     CACertificatePath: "/certs/ca-cert.pem"
     CertificatePath: "/certs/client-ecc-cert.pem"
     PrivateKeyPath: "/certs/client-ecc-key.pem"
-    CACertificateType: rsa
+    CACertificateType: ecdsa
     CertificateType: ecdsa
     PrivateKeyType: ecdsa
     CertificateSignatureAlgorithm: {ecdsa,sha256}
@@ -35,4 +35,4 @@ TLSProfiles:
     Compressions: [null]
     SupportedVersions: [TLS13]
     SupportedGroups: [secp256r1]
-    SignatureAlgorithms: [ecdsa_secp256r1_sha256]
+    SignatureAlgorithms: [ecdsa_secp256r1_sha256, rsa_pkcs1_sha256]

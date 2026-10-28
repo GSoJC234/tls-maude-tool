@@ -1,4 +1,5 @@
 BehaviorDeviationSpecification:
-  - BehaviorId: acceptOverlongClientHelloSessionId
-    Conditions: ruleLabel = processClientHelloV2 and node = server
+  // Original BehaviorId: accept33ByteClientHelloSessionId
+  - BehaviorId: deviation1
+    Conditions: ruleLabel = processClientHello and node = server
     Modifications: noCheck(11)

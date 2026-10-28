@@ -2,6 +2,7 @@
 TLSProfiles:
   tester:
     TestRole: Tester
+    NodeId: N1.SI
     TLSRole: Server
     CACertificatePath: "/certs/ca-cert.pem"
     CertificatePath: "/certs/server-ecc-cert.pem"
@@ -10,9 +11,14 @@ TLSProfiles:
     CertificateType: ecdsa
     PrivateKeyType: ecdsa
     CertificateSignatureAlgorithm: {ecdsa,sha256}
-    Version: TLS12
-    CipherSuites: [TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256]
+    Version: TLS13
+    CipherSuites: [TLS_AES_128_GCM_SHA256]
     Compressions: [null]
+    SupportedVersions: [TLS13]
+    SupportedGroups: [secp384r1]
+    KeyShares: [secp384r1]
+    SignatureAlgorithms: [ecdsa_secp256r1_sha256]
+    splitHandshake: hello-retry-request(4)
   target:
     TestRole: Target
     TLSRole: Client
@@ -25,9 +31,13 @@ TLSProfiles:
     CACertificateType: ecdsa
     CertificateType: rsa
     PrivateKeyType: rsa
-    CertificateSignatureAlgorithm: {ecdsa,sha256}
-    Version: TLS12
-    CipherSuites: [TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256]
+    CertificateSignatureAlgorithm: {rsa,sha256}
+    Version: TLS13
+    CipherSuites: [TLS_AES_128_GCM_SHA256]
+    SupportedVersions: [TLS13]
+    ClientHelloSessionId: sessionId(0)
+    ClientHelloSessionIdLength: 0
     SignatureAlgorithms: [ecdsa_secp256r1_sha256]
-    SupportedGroups: [secp256r1]
+    SupportedGroups: [secp256r1, secp384r1]
+    KeyShares: [secp256r1]
     Compressions: [null]

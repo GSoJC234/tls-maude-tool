@@ -1,3 +1,6 @@
-// TLS-Anvil Table 2 case02. TLS 1.3 ServerHello handshake 길이를 실제보다 짧게 보냄. 파서 무한 루프 결과는 모델링하지 않음.
+// ServerHello advertises a handshake body length smaller than the actual body.
 BehaviorDeviationSpecification:
-  // No additional behavior deviation is encoded for this finding.
+  // Original BehaviorId: shortServerHelloLength_case02
+  - BehaviorId: deviation1
+    Conditions: ruleLabel = buildServerHelloV3 and node = server
+    Modifications: setM(handshakeLen, smaller)

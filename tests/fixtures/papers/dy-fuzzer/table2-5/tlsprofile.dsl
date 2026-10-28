@@ -5,6 +5,7 @@ TLSProfiles:
     PrivateKeyPath: "/certs/server-ecc-key.pem"
     TestRole: Tester
     TLSRole: Server
+    NodeId: N1.SI
     CACertificateType: ecdsa
     CertificateType: ecdsa
     PrivateKeyType: ecdsa
@@ -12,6 +13,9 @@ TLSProfiles:
     Version: TLS12
     CipherSuites: [TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256]
     Compressions: [null]
+    NewSessionTicketReq: true
+    NewSessionTicketSize: 32
+    ServerApplicationData: bytes(0x01)
   target:
     TestRole: Target
     TLSRole: Client

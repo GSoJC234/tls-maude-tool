@@ -1,4 +1,4 @@
 BehaviorDeviationSpecification:
-  - BehaviorId: acceptDuplicateClientHelloExtension
-    Conditions: ruleLabel = processClientHelloV3 and node = server
-    Modifications: noCheck(3)
+  - BehaviorId: deviation1
+    Conditions: ruleLabel = buildClientHello and node = client
+    Modifications: add(cks, true) and add(cks, true)

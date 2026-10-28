@@ -1,4 +1,4 @@
 BehaviorDeviationSpecification:
-  - BehaviorId: acceptPskOfferWithoutExchangeModes
-    Conditions: ruleLabel = processClientHelloV3 and node = server and nthHandshake = 2
-    Modifications: noCheck(14)
+  - BehaviorId: deviation1
+    Conditions: ruleLabel = buildClientHello and node = client and nthHandshake = 2
+    Modifications: remove(pskKeyExchangeMode)

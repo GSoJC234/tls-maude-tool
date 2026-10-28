@@ -1,6 +1,10 @@
-// TLS-Anvil Table 2 case15. Bind ClientHello legacy_version bytes 03 0F so
-// the tester scenario and target-side message use the same byte reference.
+// Bind the ClientHello legacy_version to 03 0F while its record remains TLS 1.2.
 BehaviorDeviationSpecification:
-  - BehaviorId: versionGreaterThanSupportedByServer_case15
-    Conditions: ruleLabel = processClientHello and node = server
+  // Original BehaviorId: advertiseHigherClientHelloVersion_case15
+  - BehaviorId: deviation1
+    Conditions: ruleLabel = buildClientHello and node = client
     Modifications: setM(protocol, byte("030f"))
+  // Original BehaviorId: fallBackFromHigherClientHelloVersion_case15
+  - BehaviorId: deviation2
+    Conditions: ruleLabel = processClientHello and node = server
+    Modifications: noCheck(1)

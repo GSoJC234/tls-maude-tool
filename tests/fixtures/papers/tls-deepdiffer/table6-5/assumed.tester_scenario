@@ -1,6 +1,6 @@
 connect(N1 . CI);
 v[0] := generateRandom(nonce(N1 . CI, 0));
-v[1] := buildClientHello(N1 . CI, c[client-hello], c[TLS-12], c[valid], c[TLS-RSA-WITH-AES-128-CBC-SHA], v[0], bytes(0), c[sessionIdSize(1)], c[valid], c[no-compression]);
+v[1] := buildClientHello(N1 . CI, c[client-hello], c[TLS-12], c[valid], c[TLS-RSA-WITH-AES-128-CBC-SHA], v[0], bytes(0x00), c[sessionIdSize(1)], c[valid], c[no-compression]);
 addSignatureAlgorithmExtension(N1 . CI, c[valid], v[1], c[{rsa,sha256}]);
 addExtensionLen(N1 . CI, c[valid], v[1]);
 addHandshakeLen(N1 . CI, c[valid], v[1]);

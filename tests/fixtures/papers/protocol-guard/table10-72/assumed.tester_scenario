@@ -44,7 +44,7 @@ addKeyShareExtension(N2 . CI, c[valid], v[18], v[19]);
 addSupportedVersionExtension(N2 . CI, c[valid], v[18], c[TLS-13]);
 addSupportedGroupExtension(N2 . CI, c[valid], v[18], c[secp256r1]);
 addSignatureAlgorithmExtension(N2 . CI, c[valid], v[18], c[{ecdsa,sha256}]);
-addPSKExchangeModeExtension(N2 . CI, c[valid], v[18], bytes(255));
+addPSKExchangeModeExtension(N2 . CI, c[valid], v[18], bytes(0xFF));
 addCHPreSharedKeyExtension(N2 . CI, c[valid], v[18], v[15]);
 addExtensionLen(N2 . CI, c[valid], v[18]);
 addHandshakeLen(N2 . CI, c[valid], v[18]);

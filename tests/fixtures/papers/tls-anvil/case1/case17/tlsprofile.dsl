@@ -34,6 +34,16 @@ TLSProfiles:
       TLS_ECDHE_ECDSA_WITH_AES_256_CCM_8, TLS_RSA_WITH_AES_128_CBC_SHA
     ]
     Compressions: [null]
+    SupportedGroups: [byte("7b7c")]
+    SignatureAlgorithms: [
+      dsa_sha1, dsa_sha224, dsa_sha256, dsa_sha384,
+      dsa_sha512, rsa_md5, rsa_sha1, rsa_sha224,
+      rsa_sha256, rsa_sha384, rsa_sha512, ecdsa_sha1,
+      ecdsa_sha224, ecdsa_sha256, ecdsa_sha384, ecdsa_sha512,
+      rsa_pss_rsae_sha256, rsa_pss_rsae_sha384, rsa_pss_rsae_sha512, rsa_pss_pss_sha256,
+      rsa_pss_pss_sha384, rsa_pss_pss_sha512
+    ]
+    SecureRenegotiation: true
   target:
     TestRole: Target
     TLSRole: Server

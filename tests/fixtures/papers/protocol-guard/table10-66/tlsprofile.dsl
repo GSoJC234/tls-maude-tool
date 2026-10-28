@@ -2,9 +2,10 @@ TLSProfiles:
   tester:
     TestRole: Tester
     TLSRole: Server
+    NodeId: N1.SI
     CACertificatePath: "/certs/ca-cert.pem"
-    CertificatePath: "/fixture/tlse-test-cert.pem"
-    PrivateKeyPath: "/fixture/tlse-test-key.pem"
+    CertificatePath: "tlse-test-cert.pem"
+    PrivateKeyPath: "tlse-test-key.pem"
     CACertificateType: ecdsa
     CertificateType: ecdsa
     PrivateKeyType: ecdsa
@@ -13,10 +14,9 @@ TLSProfiles:
     CipherSuites: [TLS_AES_128_GCM_SHA256]
     Compressions: [null]
     SupportedVersions: [TLS13]
-    SupportedGroups: [secp256r1, secp384r1]
+    SupportedGroups: [secp256r1]
     KeyShares: [secp256r1]
-    SignatureAlgorithms: [ecdsa_secp256r1_sha256, rsa_pkcs1_sha256]
-    PSKKeyExchangeModes: [psk_dhe_ke]
+    SignatureAlgorithms: [ecdsa_secp256r1_sha256]
   target:
     TestRole: Target
     TLSRole: Client
@@ -34,5 +34,5 @@ TLSProfiles:
     CipherSuites: [TLS_AES_128_GCM_SHA256]
     Compressions: [null]
     SupportedVersions: [TLS13]
-    SupportedGroups: [secp256r1]
+    SupportedGroups: [secp256r1, secp384r1]
     SignatureAlgorithms: [ecdsa_secp256r1_sha256]

@@ -5,13 +5,19 @@ TLSProfiles:
     PrivateKeyPath: "/certs/client-rsa-key.pem"
     TestRole: Tester
     TLSRole: Client
-    CACertificateType: rsa
+    CACertificateType: ecdsa
     CertificateType: rsa
     PrivateKeyType: rsa
-    CertificateSignatureAlgorithm: {rsa,sha256}
+    CertificateSignatureAlgorithm: {ecdsa,sha256}
     Version: TLS13
     CipherSuites: [TLS_AES_128_GCM_SHA256]
     Compressions: [null]
+    SupportedGroups: [secp256r1]
+    SignatureAlgorithms: [rsa_pss_rsae_sha256]
+    SupportedVersions: [TLS13]
+    KeyShares: [secp256r1]
+    NewSessionTicketWait: true
+    Reconnect: true
   target:
     CACertificatePath: "/certs/ca-cert.pem"
     CertificatePath: "/certs/server-rsa-cert.pem"
@@ -21,10 +27,16 @@ TLSProfiles:
     LibraryName: "wolfSSL"
     LibraryVersion: "5.4.0"
     LibraryPath: "/opt/wolfssl/clear_server"
-    CACertificateType: rsa
+    CACertificateType: ecdsa
     CertificateType: rsa
     PrivateKeyType: rsa
-    CertificateSignatureAlgorithm: {rsa,sha256}
+    CertificateSignatureAlgorithm: {ecdsa,sha256}
     Version: TLS13
     CipherSuites: [TLS_AES_128_GCM_SHA256]
     Compressions: [null]
+    NewSessionTicketReq: true
+    SupportedGroups: [secp256r1]
+    SignatureAlgorithms: [rsa_pss_rsae_sha256]
+    SupportedVersions: [TLS13]
+    KeyShares: [secp256r1]
+    PSKKeyExchangeModes: [psk_dhe_ke]

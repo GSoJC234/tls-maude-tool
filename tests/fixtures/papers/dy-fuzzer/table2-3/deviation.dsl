@@ -1,4 +1,4 @@
 BehaviorDeviationSpecification:
-  - BehaviorId: treatClientCertificateAsProofComplete
-    Conditions: ruleLabel = processClientCertificateV3 and node = server
-    Modifications: setF(serverState, maude("V3S-CT-CERT-VF"))
+  - BehaviorId: deviation1
+    Conditions: ruleLabel = buildClientCertificateVerifyV3 and node = client
+    Modifications: skip()

@@ -1,3 +1,10 @@
-// TLS-Anvil Table 2 case08 intends an unoffered ECDSA/SHA-224 ServerKeyExchange. The current MTA builder emits ECDSA/SHA-256 despite the profile setting, so the target receives an offered scheme and the finding is not reproduced.
+// Force the ECDSA/SHA-224 ServerKeyExchange signature that the wolfSSL ClientHello did not offer.
 BehaviorDeviationSpecification:
-  // No additional behavior deviation is encoded for this finding.
+  // Original BehaviorId: signWithUnofferedEcdsaSha224_case08
+  - BehaviorId: deviation1
+    Conditions: ruleLabel = processClientHello and node = server
+    Modifications: maude("setF(@selectedSignatureAlgorithm, av[{ecdsa,sha224}])")
+  // Original BehaviorId: acceptUnofferedSignatureScheme_case08
+  - BehaviorId: deviation2
+    Conditions: ruleLabel = processServerKeyExchangeV2 and node = client
+    Modifications: noCheck(6)
