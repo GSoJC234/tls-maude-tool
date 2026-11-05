@@ -17,6 +17,11 @@ import java.util.StringJoiner;
 public class TlsConfigurationRenderer {
     private static final String CLIENT_TID = "N1 . CI";
     private static final String SERVER_TID = "N2 . SI";
+    private static final Set<String> SPLIT_HANDSHAKE_TYPES = Set.of(
+            "client-hello", "server-hello", "certificate", "server-key-exchange",
+            "certificate-request", "server-hello-done", "client-key-exchange",
+            "certificate-verify", "finished", "encrypted-extension",
+            "hello-retry-request", "end-of-early-data", "new-session-ticket");
 
     private static final Set<String> SERVER_OWNED_FIELDS = Set.of(
             "ClientCertificateTypes",
@@ -100,6 +105,10 @@ public class TlsConfigurationRenderer {
                                  TLSProfiles profiles) {
         addCertificateAndKeyItems(items, profile, tid, profileName, profiles);
         for (Map.Entry<String, List<UserTerm>> field : profile.getRawFields().entrySet()) {
+            if ("splitHandshake".equals(field.getKey())) {
+                items.add(renderSplitHandshake(tid, field.getValue()));
+                continue;
+            }
             String constructor = tlsConfigurationConstructor(field.getKey());
             if (constructor == null) {
                 continue;
@@ -134,6 +143,24 @@ public class TlsConfigurationRenderer {
                     + renderValues(field.getKey(), field.getValue(), profileName, profiles)
                     + ")");
         }
+    }
+
+    private String renderSplitHandshake(String tid, List<UserTerm> values) {
+        if (values == null || values.size() != 1
+                || !(values.get(0) instanceof UserTerm.Call call)
+                || !SPLIT_HANDSHAKE_TYPES.contains(call.name())
+                || call.arguments().size() != 1
+                || !(call.arguments().get(0) instanceof UserTerm.Atom offset)
+                || !offset.text().matches("[0-9]+")) {
+            throw new IllegalArgumentException("splitHandshake expects a handshake-type(nonnegative-offset)");
+        }
+        int count;
+        try {
+            count = Integer.parseInt(offset.text());
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException("splitHandshake offset exceeds the supported integer range", ex);
+        }
+        return "isplitHandshake(" + tid + ", " + call.name() + ", " + count + ")";
     }
 
     private void addCertificateAndKeyItems(List<String> items,
