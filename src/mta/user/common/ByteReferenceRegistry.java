@@ -16,6 +16,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.nio.file.Path;
+import java.nio.file.Files;
+import java.io.IOException;
 import java.util.regex.Pattern;
 
 /**
@@ -25,17 +27,21 @@ import java.util.regex.Pattern;
 public final class ByteReferenceRegistry {
 
     private static final Pattern RAW_BYTE_CALL = Pattern.compile(
-            "(?<![A-Za-z0-9_-])(?:byte|invalidByte)\\s*\\(");
+            "(?<![A-Za-z0-9_-])(?:byte|bytes|invalidByte)\\s*\\(");
     private static final Pattern REFERENCE = Pattern.compile(
-            "(?<![A-Za-z0-9_-])(invalidByteRef|byteRef)\\s*\\(\\s*(B[0-9]+)\\s*\\)");
+            "(?<![A-Za-z0-9_-])(invalidByteRef|byteRef)\\s*\\(\\s*([0-9]+)\\s*\\)");
     private static final Pattern REFERENCE_START = Pattern.compile(
             "(?<![A-Za-z0-9_-])(?:invalidByteRef|byteRef)\\s*\\(");
 
     private final Map<String, Entry> entries = new LinkedHashMap<>();
 
     public static ByteReferenceRegistry lower(GeneratedTestModuleSpec spec) {
+        return lower(spec, null);
+    }
+
+    public static ByteReferenceRegistry lower(GeneratedTestModuleSpec spec, Path profilePath) {
         ByteReferenceRegistry registry = new ByteReferenceRegistry();
-        registry.lowerProfiles(spec);
+        registry.lowerProfiles(spec, profilePath);
         registry.lowerBehavior(spec);
         return registry;
     }
@@ -54,7 +60,7 @@ public final class ByteReferenceRegistry {
         if (valueDomainPath != null) {
             spec.setValueDomainsSpec(new ValueDomainsLoader().load(valueDomainPath));
         }
-        return lower(spec);
+        return lower(spec, profilePath);
     }
 
     /** Resolve only referenced IDs and constructor kinds; no sidecar or source hash is required. */
@@ -96,18 +102,42 @@ public final class ByteReferenceRegistry {
         return entry.bytes();
     }
 
-    private void lowerProfiles(GeneratedTestModuleSpec spec) {
+    private void lowerProfiles(GeneratedTestModuleSpec spec, Path profilePath) {
         for (Map.Entry<String, TLSProfile> profileEntry : spec.getTlsProfiles().getProfiles().entrySet()) {
             TLSProfile profile = profileEntry.getValue();
             for (Map.Entry<String, List<UserTerm>> field : profile.getRawFields().entrySet()) {
+                if ("ExternalPSKKeyPath".equals(field.getKey())) {
+                    if (profilePath == null || field.getValue().size() != 1) {
+                        throw new IllegalArgumentException("ExternalPSKKeyPath requires one path and a TLSProfile file");
+                    }
+                    UserTerm term = field.getValue().get(0);
+                    String configured = term instanceof UserTerm.StringLiteral literal
+                            ? literal.value()
+                            : term instanceof UserTerm.Atom atom ? atom.text() : null;
+                    if (configured == null || configured.isBlank()) {
+                        throw new IllegalArgumentException("ExternalPSKKeyPath must be a nonempty path");
+                    }
+                    Path keyPath = Path.of(configured);
+                    if (!keyPath.isAbsolute()) {
+                        keyPath = profilePath.toAbsolutePath().normalize().getParent().resolve(keyPath);
+                    }
+                    try {
+                        byte[] key = Files.readAllBytes(keyPath.normalize());
+                        if (key.length == 0) {
+                            throw new IllegalArgumentException("ExternalPSKKeyPath must not be empty: " + keyPath);
+                        }
+                        entries.put(Integer.toString(entries.size()), new Entry(key, false,
+                                "TLSProfile." + profileEntry.getKey() + ".ExternalPSKKeyPath"));
+                    } catch (IOException e) {
+                        throw new IllegalArgumentException("Cannot read ExternalPSKKeyPath: " + keyPath, e);
+                    }
+                    continue;
+                }
                 List<UserTerm> lowered = new ArrayList<>();
                 for (int index = 0; index < field.getValue().size(); index++) {
                     UserTerm value = field.getValue().get(index);
-                    lowered.add("NewSessionTicketSize".equals(field.getKey())
-                            && ByteValueSyntax.isHexNumberByteValue(value)
-                            ? new UserTerm.Atom(Integer.toString(ByteValueSyntax.parseTicketSize(value)))
-                            : lowerTerm(value, "TLSProfile." + profileEntry.getKey() + "."
-                                    + field.getKey() + "[" + index + "]"));
+                    lowered.add(lowerTerm(value, "TLSProfile." + profileEntry.getKey() + "."
+                            + field.getKey() + "[" + index + "]"));
                 }
                 profile.putRawField(field.getKey(), lowered);
                 if ("CertificateSignatureAlgorithm".equals(field.getKey()) && lowered.size() == 1) {
@@ -173,17 +203,8 @@ public final class ByteReferenceRegistry {
             rejectRawByteLiteral(raw.text(), location);
         }
         if (modification instanceof BehaviorModificationSpec.SetMessage set) {
-            UserTerm value = set.value();
-            if (set.field() instanceof UserTerm.Atom field
-                    && "newSessionTicketSize".equals(field.text())
-                    && ByteValueSyntax.isHexNumberByteValue(value)) {
-                // The scenario generator consumes a numeric size; the DSL spelling
-                // records whether the author considers that size valid or invalid.
-                value = new UserTerm.Atom(Integer.toString(ByteValueSyntax.parseTicketSize(value)));
-            } else {
-                value = lowerTerm(value, location + ".value");
-            }
-            return new BehaviorModificationSpec.SetMessage(set.field(), value);
+            return new BehaviorModificationSpec.SetMessage(set.field(),
+                    lowerTerm(set.value(), location + ".value"));
         }
         if (modification instanceof BehaviorModificationSpec.SetFeature set) {
             return new BehaviorModificationSpec.SetFeature(set.field(), lowerTerm(set.value(), location + ".value"));
@@ -214,7 +235,7 @@ public final class ByteReferenceRegistry {
         }
         if (ByteValueSyntax.isByteValue(term)) {
             ByteValueSyntax.ByteValue value = ByteValueSyntax.parse(term);
-            String id = "B" + entries.size();
+            String id = Integer.toString(entries.size());
             entries.put(id, new Entry(value.bytes(), value.invalid(), location));
             return new UserTerm.Call(value.invalid() ? "invalidByteRef" : "byteRef",
                     List.of(new UserTerm.Atom(id)));

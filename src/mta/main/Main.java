@@ -1,6 +1,7 @@
 package mta.main;
 
 import mta.maude.MaudeRunner;
+import mta.maude.MaudeRunManifest;
 import mta.maude.module.GeneratedTestModuleRenderer;
 import mta.maude.module.GeneratedTestModuleSpec;
 import mta.maude.module.UserScenarioModuleBuilder;
@@ -162,7 +163,7 @@ public class Main {
 
     private static void generateUserScenario(String[] args) {
         if (args.length < 4) {
-            System.err.println("Usage: --generate-user [tls profile path] [deviation spec path|--no-deviation] [scenario spec path] [output dir?] [maude executable path?] [--value-domain path?]");
+            System.err.println("Usage: --generate-user [tls profile path] [deviation spec path|--no-deviation] [scenario spec path] [output dir?] [maude executable path?] [--value-domain path?] [--max-results positive-integer?]");
             System.exit(1);
         }
 
@@ -176,6 +177,8 @@ public class Main {
                 ? builder.fromFiles(profilePath, behaviorPath, scenarioPath)
                 : builder.fromFiles(profilePath, behaviorPath, scenarioPath, options.valueDomainPath());
         GeneratedTestModuleRenderer renderer = new GeneratedTestModuleRenderer();
+        MaudeRunManifest manifest = spec.toRunManifest();
+        manifest.setMaxResults(options.maxResults());
 
         Path modulePath = options.outputDir().resolve("generated-scenario.maude");
         Path commandPath = options.outputDir().resolve("reduction-command.maude");
@@ -184,7 +187,7 @@ public class Main {
         try {
             Files.createDirectories(options.outputDir());
             Files.writeString(modulePath, renderer.render(spec));
-            Files.writeString(commandPath, renderer.renderReductionCommand(spec) + System.lineSeparator());
+            Files.writeString(commandPath, manifest.toReductionCommand() + System.lineSeparator());
         } catch (IOException e) {
             throw new RuntimeException("Failed to write generated user scenario module under "
                     + options.outputDir(), e);
@@ -203,7 +206,7 @@ public class Main {
         System.out.println("   Output log path : " + logPath);
 
         MaudeRunner maudeRunner = new MaudeRunner(options.maudePath());
-        maudeRunner.execute(modulePath, spec.getModuleName(), spec.toRunManifest(), logPath);
+        maudeRunner.execute(modulePath, spec.getModuleName(), manifest, logPath);
 
         GeneratedScenarioResultExtractor extractor = new GeneratedScenarioResultExtractor();
         List<Path> testerScenarioPaths = extractor.extractTesterScenarioFiles(logPath, options.outputDir());
@@ -213,13 +216,15 @@ public class Main {
         }
     }
 
-    private record GenerateUserOptions(Path outputDir, String maudePath, Path valueDomainPath) {
+    private record GenerateUserOptions(Path outputDir, String maudePath, Path valueDomainPath,
+                                       Integer maxResults) {
     }
 
     private static GenerateUserOptions parseGenerateUserOptions(String[] args) {
         Path outputDir = Path.of(DEFAULT_USER_OUTPUT_DIR);
         String maudePath = DEFAULT_MAUDE_EXECUTABLE;
         Path valueDomainPath = null;
+        Integer maxResults = null;
         int positional = 0;
         int index = 4;
         while (index < args.length) {
@@ -229,6 +234,21 @@ public class Main {
                     throw new IllegalArgumentException(argument + " requires a valuedomains.dsl path");
                 }
                 valueDomainPath = Path.of(args[index + 1]);
+                index += 2;
+                continue;
+            }
+            if ("--max-results".equals(argument)) {
+                if (index + 1 >= args.length) {
+                    throw new IllegalArgumentException("--max-results requires a positive integer");
+                }
+                try {
+                    maxResults = Integer.parseInt(args[index + 1]);
+                } catch (NumberFormatException e) {
+                    throw new IllegalArgumentException("--max-results requires a positive integer", e);
+                }
+                if (maxResults <= 0) {
+                    throw new IllegalArgumentException("--max-results requires a positive integer");
+                }
                 index += 2;
                 continue;
             }
@@ -246,7 +266,7 @@ public class Main {
             positional++;
             index++;
         }
-        return new GenerateUserOptions(outputDir, maudePath, valueDomainPath);
+        return new GenerateUserOptions(outputDir, maudePath, valueDomainPath, maxResults);
     }
 
     private static void runScenario(String[] args) {

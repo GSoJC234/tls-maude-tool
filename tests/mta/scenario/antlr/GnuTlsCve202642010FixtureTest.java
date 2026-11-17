@@ -14,7 +14,7 @@ public final class GnuTlsCve202642010FixtureTest {
     private GnuTlsCve202642010FixtureTest() { }
 
     public static void main(String[] args) throws Exception {
-        Path fixture = Path.of("tests/fixtures/cve-2026-42010");
+        Path fixture = Path.of("tests/fixtures/old/cve-2026-42010");
         Path profile = fixture.resolve("tlsprofile.dsl");
         checkScenario(fixture.resolve("assumed_scenario.tester_scenario"), profile);
     }
@@ -25,8 +25,8 @@ public final class GnuTlsCve202642010FixtureTest {
         String targetVersion = new TLSProfileLoader()
                 .loadTLSProfiles(profile).getTarget().getLibraryVersion();
         check("3.8.12".equals(targetVersion), "Fixture must retain the vulnerable profile");
-        check(Files.readString(profile).contains("ExternalPSKKey: byte(\"01020304\")"),
-                "Profile must retain the External PSK key");
+        check(Files.readString(profile).contains("ExternalPSKKeyPath: \"/certs/external-psk.key\""),
+                "Profile must retain the External PSK key path");
 
         ScenarioParser parser = new ScenarioParser(new CommonTokenStream(
                 new ScenarioLexer(CharStreams.fromString(scenario))));
@@ -40,7 +40,7 @@ public final class GnuTlsCve202642010FixtureTest {
         check(parser.getNumberOfSyntaxErrors() == 0, "Assumed scen did not parse");
         check(generated.contains("session.buildClientKeyExchange(\"N1 . CI\""),
                 "Assumed scen did not build RSA-PSK CKE");
-        check(generated.contains("session.byteRef(\"B0\", false), session.byteRef(\"B1\", true)"),
+        check(generated.contains("session.byteRef(\"0\", false), session.byteRef(\"1\", true)"),
                 "Assumed scen lost key/identity distinction");
         check(generated.contains("session.updateContext(\"N1 . CI\", v9, true)"),
                 "Assumed scen must derive RSA-PSK master secret from the composite PMS");

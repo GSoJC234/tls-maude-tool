@@ -74,7 +74,7 @@ public final class ByteReferenceContractTest {
                     Version: byte("07")
                     CipherSuites: [byte("08"), byte("09")]
                     SupportedGroups: [secp256r1, byte("0a")]
-                    Renegotiation: byte("0b")
+                    renegotiation: byte("0b")
                     Port: byte("0c")
                     UnmodeledValue: byte("0d")
                   target:
@@ -100,7 +100,7 @@ public final class ByteReferenceContractTest {
                 }
             }
         }
-        check("byteRef(B8)".equals(spec.getTlsProfiles().getTester()
+        check("byteRef(8)".equals(spec.getTlsProfiles().getTester()
                         .getRawFields().get("CipherSuites").get(1).source()),
                 "TLSProfile byte values must retain the valid constructor");
     }
@@ -124,7 +124,7 @@ public final class ByteReferenceContractTest {
         GeneratedTestModuleSpec spec = new UserScenarioModuleBuilder().fromDirectory(dir);
         check(spec.getBehaviorDeviationSpecification().getBehaviorSpecs().isEmpty(),
                 "Missing BehaviorDeviation must produce an empty specification");
-        assertBytes(new byte[] {0, 0x41}, spec.getByteReferences().resolve("B0", false));
+        assertBytes(new byte[] {0, 0x41}, spec.getByteReferences().resolve("0", false));
     }
 
     private static void testGenerateUserCliWithoutBehaviorDeviation() throws Exception {
@@ -145,19 +145,19 @@ public final class ByteReferenceContractTest {
             Main.main(new String[] {mode, profile.toString(), "--no-deviation", scenario.toString(),
                     output.toString(), maude.toString()});
             String module = Files.readString(output.resolve("generated-scenario.maude"));
-            check(module.contains("byteRef(B0)") && module.contains("TLSProfile.tester.CipherSuites"),
+            check(module.contains("byteRef(0)") && module.contains("TLSProfile.tester.CipherSuites"),
                     mode + " lost the profile byte reference");
             check(module.contains(" = empty ."), mode + " did not produce an empty deviation set");
         }
     }
 
     private static void testMixedNormalization() {
-        UserTerm.Call ref = new UserTerm.Call("byteRef", List.of(new UserTerm.Atom("B0")));
+        UserTerm.Call ref = new UserTerm.Call("byteRef", List.of(new UserTerm.Atom("0")));
         List<UserTerm> normalized = TLSProfileValueNormalizer.toMaudeTerms("CipherSuites",
                 List.of(new UserTerm.Atom("TLS_RSA_WITH_AES_128_CBC_SHA"), ref));
         check("TLS-RSA-WITH-AES-128-CBC-SHA".equals(normalized.get(0).source()),
                 "ordinary sibling in a mixed profile list was not normalized");
-        check("byteRef(B0)".equals(normalized.get(1).source()),
+        check("byteRef(0)".equals(normalized.get(1).source()),
                 "opaque sibling in a mixed profile list changed");
         expectIllegal(() -> TLSProfileValueNormalizer.toMaudeTerms("Version",
                 List.of(new UserTerm.Atom("TLS13"), ref)));
@@ -173,7 +173,7 @@ public final class ByteReferenceContractTest {
         String rendered = new BehaviorDeviationSpecificationRenderer().render(deviations);
         check(rendered.contains("TLS-RSA-WITH-AES-128-CBC-SHA"),
                 "ordinary sibling in a mixed BehaviorDeviation list was not normalized");
-        check(rendered.contains("byteRef(B0)"), "BehaviorDeviation byte reference was changed");
+        check(rendered.contains("byteRef(0)"), "BehaviorDeviation byte reference was changed");
     }
 
     private static void testClientKeyExchangeWireFields() throws Exception {
@@ -199,16 +199,16 @@ public final class ByteReferenceContractTest {
                 .loadBehaviorDeviationSpecification(behavior));
         ByteReferenceRegistry registry = ByteReferenceRegistry.lower(spec);
         check(registry.entries().size() == 2, "both CKE wire values need separate byte bindings");
-        assertBytes(new byte[] {0}, registry.resolve("B0", true));
+        assertBytes(new byte[] {0}, registry.resolve("0", true));
         assertBytes(new byte[] {'a', 'l', 'i', 'c', 'e', 0, 'a', 'd', 'm', 'i', 'n'},
-                registry.resolve("B1", true));
-        expectIllegal(() -> registry.resolve("B0", false));
+                registry.resolve("1", true));
+        expectIllegal(() -> registry.resolve("0", false));
 
         String rendered = new BehaviorDeviationSpecificationRenderer()
                 .render(spec.getBehaviorDeviationSpecification());
-        check(rendered.contains("setM(#encryptedPreMasterSecret, mv[invalidByteRef(B0)])"),
+        check(rendered.contains("setM(#encryptedPreMasterSecret, mv[invalidByteRef(0)])"),
                 "encrypted RSA ciphertext was not rendered as its own wire field");
-        check(rendered.contains("setM(#pskIdentity, mv[invalidByteRef(B1)])"),
+        check(rendered.contains("setM(#pskIdentity, mv[invalidByteRef(1)])"),
                 "RSA-PSK identity was not rendered as its own wire field");
         check(!rendered.contains("#clientPMSParam") && !rendered.contains("616c6963650061646d696e"),
                 "CKE wire fields were conflated with the premaster secret or leaked bytes");
@@ -226,8 +226,8 @@ public final class ByteReferenceContractTest {
         ByteReferenceRegistry.lower(aliasSpec);
         String aliasRendered = new BehaviorDeviationSpecificationRenderer()
                 .render(aliasSpec.getBehaviorDeviationSpecification());
-        check(aliasRendered.contains("setM(#encryptedPreMasterSecret, mv[invalidByteRef(B0)])")
-                        && aliasRendered.contains("setM(#pskIdentity, mv[invalidByteRef(B1)])"),
+        check(aliasRendered.contains("setM(#encryptedPreMasterSecret, mv[invalidByteRef(0)])")
+                        && aliasRendered.contains("setM(#pskIdentity, mv[invalidByteRef(1)])"),
                 "scen selector spellings must map to the same distinct message fields");
     }
 
@@ -243,14 +243,14 @@ public final class ByteReferenceContractTest {
                     Modifications: setM(pskIdentity, invalidByte("616c6963650061646d696e"))
                 """);
         String scen = "v[5] := buildClientKeyExchange(N1 . CI, c[client-key-exchange], "
-                + "v[1], v[2], byteRef(B0), invalidByteRef(B1));\n";
+                + "v[1], v[2], byteRef(0), invalidByteRef(1));\n";
         ByteReferenceRegistry registry = ByteReferenceRegistry.forScenario(
                 scen, profile, behavior, null);
-        assertBytes(new byte[] {1, 2, 3, 4}, registry.resolve("B0", false));
+        assertBytes(new byte[] {1, 2, 3, 4}, registry.resolve("0", false));
         assertBytes(new byte[] {'a', 'l', 'i', 'c', 'e', 0, 'a', 'd', 'm', 'i', 'n'},
-                registry.resolve("B1", true));
-        expectIllegal(() -> registry.resolve("B0", true));
-        expectIllegal(() -> registry.resolve("B1", false));
+                registry.resolve("1", true));
+        expectIllegal(() -> registry.resolve("0", true));
+        expectIllegal(() -> registry.resolve("1", false));
     }
 
     private static void testExpandedIdsAndOpaqueModule() throws Exception {
@@ -270,11 +270,11 @@ public final class ByteReferenceContractTest {
                     "byte binding metadata changed across loads: " + id);
             assertBytes(left.bytes(), right.bytes());
         }
-        check(first.entries().get("B1").location().contains("[0]"),
+        check(first.entries().get("1").location().contains("[0]"),
                 "first parameter instance is not located after expansion");
-        check(first.entries().get("B2").location().contains("[1]"),
+        check(first.entries().get("2").location().contains("[1]"),
                 "second parameter instance is not located after expansion");
-        check(!first.entries().get("B1").invalid() && first.entries().get("B2").invalid(),
+        check(!first.entries().get("1").invalid() && first.entries().get("2").invalid(),
                 "expanded instances lost byte vs invalidByte distinction");
 
         GeneratedTestModuleSpec spec = new GeneratedTestModuleSpec();
@@ -286,45 +286,45 @@ public final class ByteReferenceContractTest {
         scenarioProperty.setCurrentScenarioProperty(new ScenarioExpression.RawMaude("any"));
         spec.setScenarioSpec(scenarioProperty);
         String module = new GeneratedTestModuleRenderer().render(spec);
-        check(module.contains("byteRef(B0)"), "generated Maude module lost a valid byte reference");
-        check(module.contains("invalidByteRef(B2)"),
+        check(module.contains("byteRef(0)"), "generated Maude module lost a valid byte reference");
+        check(module.contains("invalidByteRef(2)"),
                 "generated Maude module lost the asserted invalid reference");
         check(!module.contains("cafebabe") && !module.contains("00aa"),
                 "generated Maude module exposes the source byte sequence");
     }
 
     private static void testScenarioReferenceTransformation() {
-        String scen = "v[1] := buildApplicationData(N1 . CI, byteRef(B0));\n"
-                + "v[2] := buildApplicationData(N1 . CI, invalidByteRef(B1));\n";
+        String scen = "v[1] := buildApplicationData(N1 . CI, byteRef(0));\n"
+                + "v[2] := buildApplicationData(N1 . CI, invalidByteRef(1));\n";
         ScenarioParser parser = new ScenarioParser(new CommonTokenStream(
                 new ScenarioLexer(CharStreams.fromString(scen))));
         String generatedJava = new ScenarioTransformVisitor().visit(parser.program());
         check(parser.getNumberOfSyntaxErrors() == 0, "scen parser rejected byte references");
-        check(generatedJava.contains("session.byteRef(\"B0\", false)"),
+        check(generatedJava.contains("session.byteRef(\"0\", false)"),
                 "scen translator lost the valid reference");
-        check(generatedJava.contains("session.byteRef(\"B1\", true)"),
+        check(generatedJava.contains("session.byteRef(\"1\", true)"),
                 "scen translator lost the invalid reference");
         ScenarioParser assignmentParser = new ScenarioParser(new CommonTokenStream(
-                new ScenarioLexer(CharStreams.fromString("v[0] := byteRef(B0);\n"))));
+                new ScenarioLexer(CharStreams.fromString("v[0] := byteRef(0);\n"))));
         String assignmentJava = new ScenarioTransformVisitor().visit(assignmentParser.program());
         check(assignmentParser.getNumberOfSyntaxErrors() == 0
-                        && assignmentJava.contains("Variable v0 = session.byteRef(\"B0\", false)"),
+                        && assignmentJava.contains("Variable v0 = session.byteRef(\"0\", false)"),
                 "scen translator rejected a byte reference assignment");
         ScenarioParser wrappedParser = new ScenarioParser(new CommonTokenStream(
                 new ScenarioLexer(CharStreams.fromString(
-                        "v[1] := buildApplicationData(N1 . CI, c[byteRef(B0)]);\n"))));
+                        "v[1] := buildApplicationData(N1 . CI, c[byteRef(0)]);\n"))));
         String wrappedJava = new ScenarioTransformVisitor().visit(wrappedParser.program());
         check(wrappedParser.getNumberOfSyntaxErrors() == 0
-                && wrappedJava.contains("session.byteRef(\"B0\", false)"),
+                && wrappedJava.contains("session.byteRef(\"0\", false)"),
                 "scen translator rejected a sole c[byteRef] compatibility wrapper");
         ScenarioParser mixedParser = new ScenarioParser(new CommonTokenStream(
                 new ScenarioLexer(CharStreams.fromString(
-                        "v[1] := addSupportedGroupExtension(N1 . CI, c[valid], v[0], c[secp256r1 byteRef(B0)]);\n"))));
+                        "v[1] := addSupportedGroupExtension(N1 . CI, c[valid], v[0], c[secp256r1 byteRef(0)]);\n"))));
         String mixedJava = new ScenarioTransformVisitor().visit(mixedParser.program());
         check(mixedParser.getNumberOfSyntaxErrors() == 0
                         && mixedJava.contains("session.wireValueList(")
                         && mixedJava.contains("session.constant(NamedGroup.SECP256R1)")
-                        && mixedJava.contains("session.byteRef(\"B0\", false)"),
+                        && mixedJava.contains("session.byteRef(\"0\", false)"),
                 "scen translator rejected a mixed constant/byteRef wire list");
     }
 
@@ -333,13 +333,13 @@ public final class ByteReferenceContractTest {
         Path profile = writeOrdinaryProfile(dir.resolve("profile.dsl"),
                 "    CipherSuites: byte(\"0041\")\n", "");
         Path behavior = writeBehavior(dir.resolve("behavior.dsl"));
-        String scen = "v[1] := buildApplicationData(N1 . CI, byteRef(B0));\n";
+        String scen = "v[1] := buildApplicationData(N1 . CI, byteRef(0));\n";
         ByteReferenceRegistry registry = ByteReferenceRegistry.forScenario(
                 scen, profile, behavior, null);
-        assertBytes(new byte[] {0, 0x41}, registry.resolve("B0", false));
+        assertBytes(new byte[] {0, 0x41}, registry.resolve("0", false));
         ByteReferenceRegistry profileOnly = ByteReferenceRegistry.forScenario(
                 scen, profile, null, null);
-        assertBytes(new byte[] {0, 0x41}, profileOnly.resolve("B0", false));
+        assertBytes(new byte[] {0, 0x41}, profileOnly.resolve("0", false));
         check(profileOnly.entries().size() == 1,
                 "TLSProfile byte values must not require a BehaviorDeviation file");
         check(ByteReferenceRegistry.forScenario("v[1] := close(N1 . CI);", null, null, null) == null,
@@ -352,15 +352,15 @@ public final class ByteReferenceContractTest {
         Path profile = writeOrdinaryProfile(dir.resolve("profile.dsl"),
                 "    CipherSuites: byte(\"00cafebabe55\")\n", "");
         Path behavior = writeBehavior(dir.resolve("behavior.dsl"));
-        String scen = "v[1] := buildApplicationData(N1 . CI, byteRef(B0));\n";
+        String scen = "v[1] := buildApplicationData(N1 . CI, byteRef(0));\n";
         ByteReferenceRegistry registry = ByteReferenceRegistry.forScenario(
                 scen, profile, behavior, null);
         check(registry.entries().size() == 3, "DSL inputs did not reconstruct byte bindings");
         expectIllegal(() -> ByteReferenceRegistry.forScenario(
-                "v[1] := buildApplicationData(N1 . CI, invalidByteRef(B0));\n",
+                "v[1] := buildApplicationData(N1 . CI, invalidByteRef(0));\n",
                 profile, behavior, null));
         expectIllegal(() -> ByteReferenceRegistry.forScenario(
-                "v[1] := buildApplicationData(N1 . CI, byteRef(B999));\n",
+                "v[1] := buildApplicationData(N1 . CI, byteRef(999));\n",
                 profile, behavior, null));
         expectIllegal(() -> ByteReferenceRegistry.forScenario(
                 "v[1] := buildApplicationData(N1 . CI, byteRef(Bx));\n",
@@ -370,7 +370,7 @@ public final class ByteReferenceContractTest {
         ByteReferenceRegistry rebound = ByteReferenceRegistry.forScenario(
                 scen, profile, behavior, null);
         assertBytes(new byte[] {0, (byte) 0xca, (byte) 0xfe, (byte) 0xba,
-                (byte) 0xbe, 0x56}, rebound.resolve("B0", false));
+                (byte) 0xbe, 0x56}, rebound.resolve("0", false));
     }
 
     private static Path writeOrdinaryProfile(Path path, String testerExtra, String targetExtra)

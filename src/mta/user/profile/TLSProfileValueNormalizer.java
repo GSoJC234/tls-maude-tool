@@ -3,6 +3,7 @@ package mta.user.profile;
 import mta.user.common.UserTerm;
 import mta.user.common.ByteValueSyntax;
 
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -25,7 +26,12 @@ public final class TLSProfileValueNormalizer {
             "PrivateKeys",
             "CertificateTypes",
             "CertificateAlgorithms",
-            "CertificateAlgos");
+            "CertificateAlgos",
+            "Reconnect",
+            "Renegotiation",
+            "NewSessionTicketWait",
+            "NewSessionTicketReq",
+            "NewSessionTicketRequest");
 
     private static final Set<String> ASYM_KEY_TYPE_FIELDS = Set.of(
             "CACertificateType",
@@ -40,6 +46,7 @@ public final class TLSProfileValueNormalizer {
             "CACertificatePath",
             "CertificatePath",
             "PrivateKeyPath",
+            "ExternalPSKKeyPath",
             "OCSPResponseFixtureDirectory");
 
     private static final Set<String> HOST_FIELDS = Set.of("Ip", "ConnectionIp");
@@ -68,17 +75,21 @@ public final class TLSProfileValueNormalizer {
 
     private static final Set<String> FLAG_FIELDS = Set.of(
             "CertificateRequest",
-            "Renegotiation",
+            "renegotiation",
+            "resumption2",
+            "resumption3",
+            "reconnectFull",
             "SecureRenegotiation",
-            "NewSessionTicketReq",
-            "NewSessionTicketRequest",
-            "NewSessionTicketWait",
-            "AppDataEchoBeforeNST",
-            "AppDataEchoAfterHandshake",
-            "Reconnect",
+            "Heartbeat",
+            "SessionTicket",
+            "ApplicationDataReq",
+            "EarlyData",
+            "earlyData",
             "EarlyDataReq",
             "EarlyDataRequest",
             "EarlyDataWait",
+            "PostHandshakeAuth",
+            "postHandshakeAuth",
             "PostClientAuthReq",
             "PostClientAuthRequest",
             "PostClientAuthWait",
@@ -87,6 +98,10 @@ public final class TLSProfileValueNormalizer {
             "KeyUpdateWait",
             "CKS",
             "Cks");
+
+    private static final Set<String> COUNT_FIELDS = Set.of(
+            "newSessionTicketCount",
+            "keyUpdateCount");
 
     private static final Set<String> UNSUPPORTED_CIPHER_SUITES = Set.of(
             "TLS_CHACHA20_POLY1305_SHA256");
@@ -235,6 +250,11 @@ public final class TLSProfileValueNormalizer {
     }
 
     public static List<UserTerm> validate(String fieldName, List<UserTerm> values) {
+        if ("NewSessionTicketSize".equals(fieldName)) {
+            throw new IllegalArgumentException("TLSProfiles field NewSessionTicketSize has been removed; "
+                    + "NewSessionTicket defaults to 32 bytes and deviations should use "
+                    + "setM(newSessionTicketSize, ...)");
+        }
         if ("OpenSSLGroupList".equals(fieldName)) {
             throw new IllegalArgumentException("TLSProfiles field OpenSSLGroupList has been removed; "
                     + "put openssl-default in SupportedGroups instead");
@@ -276,11 +296,28 @@ public final class TLSProfileValueNormalizer {
     }
 
     public static List<UserTerm> toMaudeTerms(String fieldName, List<UserTerm> values) {
-        if (values == null || values.isEmpty()) {
-            return List.of();
-        }
         if (fieldName != null && REMOVED_FIELDS.contains(fieldName)) {
             throw removedField(fieldName);
+        }
+        if ("sendEarlyDataAt".equals(fieldName)
+                || "earlyDataHandshake".equals(fieldName)
+                || "postHandshakeCount".equals(fieldName)
+                || "applicationDataCount".equals(fieldName)) {
+            if (values == null || values.size() != 1) {
+                throw profileViolation(fieldName, String.valueOf(values),
+                        "expected one nonnegative decimal integer");
+            }
+            return List.of(normalizeNonnegativeCount(fieldName, values.get(0)));
+        }
+        if (fieldName != null && COUNT_FIELDS.contains(fieldName)) {
+            if (values == null || values.size() != 1) {
+                throw profileViolation(fieldName, String.valueOf(values),
+                        "expected one positive decimal integer");
+            }
+            return List.of(normalizePositiveCount(fieldName, values.get(0)));
+        }
+        if (values == null || values.isEmpty()) {
+            return List.of();
         }
         if (fieldName == null || METADATA_FIELDS.contains(fieldName)) {
             return List.copyOf(values);
@@ -294,6 +331,9 @@ public final class TLSProfileValueNormalizer {
         if (CERTIFICATE_SIGNATURE_FIELDS.contains(fieldName)) {
             return normalizeScalar(fieldName, values,
                     TLSProfileValueNormalizer::normalizeCertificateSignatureAlgorithm);
+        }
+        if ("resume".equals(fieldName)) {
+            return normalizeScalar(fieldName, values, TLSProfileValueNormalizer::normalizeBoolean);
         }
         if (FLAG_FIELDS.contains(fieldName)) {
             return normalizeEach(fieldName, values, TLSProfileValueNormalizer::normalizeBoolean);
@@ -485,6 +525,24 @@ public final class TLSProfileValueNormalizer {
         throw profileViolation(fieldName, token, "expected true or false");
     }
 
+    private static UserTerm normalizePositiveCount(String fieldName, UserTerm value) {
+        if (!(value instanceof UserTerm.Atom atom) || !atom.text().matches("[0-9]+")) {
+            throw profileViolation(fieldName, value.source(), "expected a positive decimal integer");
+        }
+        BigInteger count = new BigInteger(atom.text());
+        if (count.signum() <= 0) {
+            throw profileViolation(fieldName, value.source(), "expected a positive decimal integer");
+        }
+        return atom(count.toString());
+    }
+
+    private static UserTerm normalizeNonnegativeCount(String fieldName, UserTerm value) {
+        if (!(value instanceof UserTerm.Atom atom) || !atom.text().matches("[0-9]+")) {
+            throw profileViolation(fieldName, value.source(), "expected a nonnegative decimal integer");
+        }
+        return atom(new BigInteger(atom.text()).toString());
+    }
+
     private static UserTerm normalizeKeyUpdateRequestType(String fieldName, UserTerm value) {
         String token = atomText(fieldName, value).toLowerCase(Locale.ROOT);
         return switch (token) {
@@ -536,6 +594,9 @@ public final class TLSProfileValueNormalizer {
             case "CertificateAlgorithms", "CertificateAlgos" -> "ClientCertificateAlgos";
             case "Certificates", "PublicKeys", "PrivateKeys" ->
                     "CACertificateType, CertificateType, PrivateKeyType, and CertificateSignatureAlgorithm";
+            case "Reconnect" -> "target.resume for target execution and explicit connection actions in scenario.dsl";
+            case "Renegotiation" -> "renegotiation";
+            case "NewSessionTicketWait", "NewSessionTicketReq", "NewSessionTicketRequest" -> "SessionTicket";
             default -> "the current TLS profile vocabulary";
         };
         return new IllegalArgumentException("TLSProfiles field " + fieldName

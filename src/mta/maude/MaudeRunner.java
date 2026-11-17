@@ -3,6 +3,8 @@ package mta.maude;
 import java.io.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class MaudeRunner {
 
@@ -13,6 +15,8 @@ public class MaudeRunner {
     private static final String SCENARIO_EXTENSION = ".tester_scenario";
     private static final String CONFIG_EXTENSION = ".target_scenario";
     private static final String VISUAL_EXTENSION = ".visual";
+    private static final Pattern MAUDE_DIAGNOSTIC = Pattern.compile(
+            "(?m)^(?:Warning|Error):[^\\r\\n]*(?:\\R[ \\t]+[^\\r\\n]*)*");
 
     public MaudeRunner(String maudeExecutable) {
         this.maudeExecutable = maudeExecutable;
@@ -50,8 +54,9 @@ public class MaudeRunner {
                 throw new RuntimeException("Maude exited with code " + exitCode
                         + " (see " + outputLogPath + ")");
             }
-            if (hasMaudeError(outputLogPath)) {
-                throw new RuntimeException("Maude reported an error (see " + outputLogPath + ")");
+            String diagnostic = firstMaudeDiagnostic(outputLogPath);
+            if (diagnostic != null) {
+                throw new RuntimeException("Maude reported " + diagnostic + " (see " + outputLogPath + ")");
             }
         } catch (IOException | InterruptedException e) {
             throw new RuntimeException(e);
@@ -134,13 +139,9 @@ public class MaudeRunner {
         return line;
     }
 
-    private boolean hasMaudeError(Path outputLogPath) throws IOException {
+    private String firstMaudeDiagnostic(Path outputLogPath) throws IOException {
         String output = Files.readString(outputLogPath);
-        return output.contains("Error:")
-                || output.contains("bad token")
-                || output.contains("no parse")
-                || output.contains("not declared")
-                || output.contains("ambiguous")
-                || output.matches("(?s).*module .*does not exist.*");
+        Matcher diagnostic = MAUDE_DIAGNOSTIC.matcher(output);
+        return diagnostic.find() ? diagnostic.group().replaceAll("\\s+", " ").trim() : null;
     }
 }

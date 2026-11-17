@@ -12,6 +12,7 @@ public class MaudeRunManifest {
     private String behaviorSpec = "behaviorDeviationSpecification";
     private String scenarioProperty = "scenarioProperty";
     private Integer nat;
+    private Integer maxResults;
     private String expectedResultSort = "List{Scen}";
 
     public String getRunner() {
@@ -70,6 +71,13 @@ public class MaudeRunManifest {
         this.nat = nat;
     }
 
+    public void setMaxResults(Integer maxResults) {
+        if (maxResults != null && maxResults <= 0) {
+            throw new IllegalArgumentException("maxResults must be positive");
+        }
+        this.maxResults = maxResults;
+    }
+
     public String getExpectedResultSort() {
         return expectedResultSort;
     }
@@ -79,19 +87,16 @@ public class MaudeRunManifest {
     }
 
     public String toReductionCommand() {
-        if (!"runScenario".equals(runner) && !"runScenarioCWA".equals(runner)) {
+        if (!"runScenario".equals(runner) || nat != null) {
             throw new IllegalArgumentException("Unsupported Maude runner: " + runner);
         }
 
         StringJoiner arguments = new StringJoiner(", ");
-        arguments.add(protocolVersion);
         arguments.add(initialCwa);
         arguments.add(tlsConfiguration);
         arguments.add(behaviorSpec);
         arguments.add(scenarioProperty);
-        if (nat != null) {
-            arguments.add(String.valueOf(nat));
-        }
+        if (maxResults != null) arguments.add(maxResults.toString());
         return "red " + runner + "(" + arguments + ") .";
     }
 }

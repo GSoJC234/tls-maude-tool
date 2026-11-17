@@ -262,15 +262,20 @@ final class BehaviorValueToMaudeConverter {
                     LoweredValue.wrapped(normalizeSequence(fieldName, value, this::normalizeSignatureScheme));
             case "server-key-exchange-algorithm" ->
                     LoweredValue.wrapped(normalizeSignatureScheme(value));
+            case "serverkeyExchange" -> LoweredValue.wrapped(normalizeNamedGroup(value));
+            case "certificate-entry-status-request" ->
+                    LoweredValue.wrapped(normalizeOcspResponseFixture(value));
             case "supported-groups", "key-shares-groups" ->
                     LoweredValue.wrapped(normalizeSequence(fieldName, value, this::normalizeNamedGroup));
             case "key-shares" ->
                     LoweredValue.wrapped(normalizeSequence(fieldName, value, this::normalizeKeyShare));
             case "psk-key-exchange-mode" ->
                     LoweredValue.wrapped(normalizeSequence(fieldName, value, this::normalizePskKeyExchangeMode));
-            case "early-data", "post-handshake", "cks" -> LoweredValue.wrapped(normalizeBoolean(fieldName, value));
+            case "early-data", "post-handshake", "cks", "changeCipherSpec" ->
+                    LoweredValue.wrapped(normalizeBoolean(fieldName, value));
             case "selected-identifier" -> LoweredValue.wrapped(normalizeNat(fieldName, value));
-            case "newSessionTicketSize" -> LoweredValue.wrapped(normalizeTicketSize(value));
+            case "newSessionTicketSize" ->
+                    LoweredValue.wrapped(normalizeNat("newSessionTicketSize", value));
             case "keyUpdateRequest" -> LoweredValue.wrapped(normalizeKeyUpdateRequest(fieldName, value));
             default -> throw unsupported(fieldName, value.source(),
                     "no user vocabulary is defined for this message field; use maude(\"...\") for an explicit raw Maude behavior");
@@ -306,12 +311,12 @@ final class BehaviorValueToMaudeConverter {
             case "sessionId", "sharedSecret" -> normalizeNonceLike(attributeName, value);
             case "errorLog" -> normalizeAlertDescription(attributeName, value);
             case "reconnect", "reconnectInProgress", "resumedSession", "sessionResumption", "secureRenegotiation",
-                    "certificateRequested", "newSessionTicketWait", "earlyDataReq", "postClientAuthReq",
-                    "clientRenegotiation", "clientCertificateReq", "newSessionTicketReq", "earlyDataWait",
-                    "postClientAuthRequested", "pskDHEMode", "keyUpdateReq", "keyUpdateWait" ->
+                    "certificateRequested", "earlyData", "postHandshakeAuth",
+                    "clientRenegotiation", "clientCertificateReq", "sessionTicket", "earlyDataWait",
+                    "pskDHEMode", "keyUpdateReq", "keyUpdateWait" ->
                     normalizeBoolean(attributeName, value);
             case "keyUpdateReqType" -> normalizeKeyUpdateRequest(attributeName, value);
-            case "nthHandshake" -> normalizeNat(attributeName, value);
+            case "nthHandshake", "sendEarlyDataAt" -> normalizeNat(attributeName, value);
             default -> throw unsupported(attributeName, value.source(),
                     "no user vocabulary is defined for this attribute; use maude(\"...\") for an explicit raw Maude behavior");
         };
@@ -438,7 +443,7 @@ final class BehaviorValueToMaudeConverter {
             return normalizeNonceCall("masterSecret", call);
         }
         String token = atomText("masterSecret", value);
-        if ("zero_nonce".equals(normalizeKey(token))) {
+        if ("zero_nonce".equals(normalizeKey(token)) || "zerononce".equals(normalizeKey(token))) {
             return atom("zeroNonce");
         }
         throw behaviorViolation("masterSecret", value.source(), "expected zeroNonce or nonce(owner, index)");
@@ -483,6 +488,15 @@ final class BehaviorValueToMaudeConverter {
             throw behaviorViolation("named group", token, "expected a supported RFC named group name");
         }
         return atom(key);
+    }
+
+    private UserTerm normalizeOcspResponseFixture(UserTerm value) {
+        String token = atomText("certificate-entry-status-request", value);
+        if (!Set.of("good-leaf", "valid-for-leaf", "wrong-certificate", "malformed").contains(token)) {
+            throw behaviorViolation("certificate-entry-status-request", token,
+                    "expected good-leaf, valid-for-leaf, wrong-certificate, or malformed");
+        }
+        return atom(token);
     }
 
     private UserTerm normalizePskKeyExchangeMode(UserTerm value) {
@@ -546,13 +560,6 @@ final class BehaviorValueToMaudeConverter {
             return atom(token);
         }
         throw behaviorViolation(fieldName, token, "expected a non-negative integer");
-    }
-
-    private UserTerm normalizeTicketSize(UserTerm value) {
-        if (ByteValueSyntax.isHexNumberByteValue(value)) {
-            return atom(Integer.toString(ByteValueSyntax.parseTicketSize(value)));
-        }
-        return normalizeNat("newSessionTicketSize", value);
     }
 
     private UserTerm normalizeKeyUpdateRequest(String fieldName, UserTerm value) {
@@ -750,6 +757,7 @@ final class BehaviorValueToMaudeConverter {
         putField(fields, "contentType", "contentType", "content-type");
         putField(fields, "version", "version");
         putField(fields, "recordLen", "recordLen", "record-len");
+        putField(fields, "heartbeatPayloadLen", "heartbeatPayloadLen", "heartbeat-payload-len");
         putField(fields, "alertDesc", "alertDesc", "alert-desc");
         putField(fields, "alertLev", "alertLev", "alert-lev");
         putField(fields, "handshakeType", "handshakeType", "handshake-type");
@@ -764,6 +772,7 @@ final class BehaviorValueToMaudeConverter {
         putField(fields, "compressions", "compressions");
         putField(fields, "compressionsLen", "compressionsLen", "compressions-len");
         putField(fields, "serverKeyExchange", "serverkeyExchange", "serverkeyExchange", "server-key-exchange");
+        putField(fields, "changeCipherSpec", "changeCipherSpec", "change-cipher-spec");
         putField(fields, "clientPMSParam", "clientPMSParam", "client-pms-param");
         // These are distinct ClientKeyExchange wire fields. clientPMSParam models the
         // premaster secret and must not be used for the encrypted RSA ciphertext.
@@ -774,6 +783,8 @@ final class BehaviorValueToMaudeConverter {
         putField(fields, "clientDHParam", "clientDHParam", "client-dh-param");
         putField(fields, "clientECDHParam", "clientECDHParam", "client-ecdh-param");
         putField(fields, "certificateList", "certificate-list", "certificate-list");
+        putField(fields, "certificateEntryStatusRequest", "certificate-entry-status-request",
+                "certificate-entry-status-request");
         putField(fields, "certificateListLen", "certificate-list-len", "certificate-list-len");
         putField(fields, "certificateTypes", "certificateTypes", "certificate-types");
         putField(fields, "certificateTypesLen", "certificateTypesLen", "certificate-types-len");
@@ -791,6 +802,7 @@ final class BehaviorValueToMaudeConverter {
         putField(fields, "signatureAlgorithmsCert", "signature-algorithms-cert", "signature-algorithms-cert");
         putField(fields, "signatureAlgorithmsCertLen", "signature-algorithms-cert-len", "signature-algorithms-cert-len");
         putField(fields, "keyShares", "key-shares", "key-shares");
+        putField(fields, "keySharePublicKey", "keySharePublicKey", "key-share-public-key");
         putField(fields, "keySharesLen", "key-shares-len", "key-shares-len");
         putField(fields, "keySharesGroups", "key-shares-groups", "key-shares-groups");
         putField(fields, "supportedGroups", "supported-groups", "supported-groups");
@@ -818,7 +830,7 @@ final class BehaviorValueToMaudeConverter {
         putField(fields, "newSessionTicketSize", "newSessionTicketSize", "new-session-ticket-size");
         putField(fields, "keyUpdateRequest", "keyUpdateRequest", "key-update-request");
         // Keep opaque wire fields as byte references when the consuming formal
-        // model provides the corresponding field-specific ByteRefId overloads.
+        // model provides the corresponding field-specific byte-reference overloads.
         putField(fields, "tlsInnerPlaintext", "tlsInnerPlaintext", "tls-inner-plaintext");
         putField(fields, "echExtensionPayload", "echExtensionPayload", "ech-extension-payload");
         putField(fields, "echRetryConfigs", "echRetryConfigs", "ech-retry-configs");
@@ -870,18 +882,16 @@ final class BehaviorValueToMaudeConverter {
                 "secureRenegotiation",
                 "clientState",
                 "certificateRequested",
-                "newSessionTicketWait",
-                "earlyDataReq",
-                "postClientAuthReq",
                 "clientRenegotiation",
                 "serverState",
                 "clientCertificateReq",
-                "newSessionTicketReq",
-                "earlyDataWait",
-                "postClientAuthRequested",
+                "sessionTicket",
                 "nthHandshake")) {
             putAttribute(attributes, attribute);
         }
+        putAttribute(attributes, "earlyData", "earlyDataReq", "earlyDataSupported", "earlyDataWait");
+        putAttribute(attributes, "postHandshakeAuth", "postClientAuthReq", "postClientAuthRequested");
+        putAttribute(attributes, "sendEarlyDataAt", "earlyDataHandshake");
         putAttribute(attributes, "resumedSession", "sessionResumption");
         putAttribute(attributes, "errorLog", "alert", "alert-description", "alertDescription");
         return Map.copyOf(attributes);

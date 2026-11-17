@@ -8,6 +8,7 @@ import mta.user.profile.TLSRole;
 import mta.user.profile.TestRole;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -22,23 +23,26 @@ public class TlsConfigurationRenderer {
             "certificate-request", "server-hello-done", "client-key-exchange",
             "certificate-verify", "finished", "encrypted-extension",
             "hello-retry-request", "end-of-early-data", "new-session-ticket");
+    // OpenSSL 3.5.5 DEFAULT, in preference order, restricted to groups modeled by TLS-Maude.
+    // The target profile itself still carries DEFAULT for the real OpenSSL process.
+    private static final List<String> OPENSSL_3_5_5_DEFAULT_MODEL_GROUPS = List.of(
+            "x25519", "secp256r1", "secp384r1", "secp521r1", "ffdhe2048", "ffdhe3072");
 
     private static final Set<String> SERVER_OWNED_FIELDS = Set.of(
             "ClientCertificateTypes",
             "ClientCertificateAlgos",
             "CertificateRequest",
-            "NewSessionTicketReq",
-            "NewSessionTicketRequest",
             "EarlyDataWait",
             "PostClientAuthReq",
             "PostClientAuthRequest"
     );
 
     private static final Set<String> CLIENT_OWNED_FIELDS = Set.of(
-            "Renegotiation",
-            "NewSessionTicketWait",
+            "renegotiation",
             "EarlyDataReq",
             "EarlyDataRequest",
+            "earlyDataHandshake",
+            "sendEarlyDataAt",
             "PostClientAuthWait"
     );
 
@@ -56,6 +60,7 @@ public class TlsConfigurationRenderer {
 
     public String render(TLSProfiles profiles) {
         validateProfiles(profiles);
+        validateRequestVersions(profiles);
 
         List<String> items = new ArrayList<String>();
         int testerMarkers = 0;
@@ -95,6 +100,44 @@ public class TlsConfigurationRenderer {
         }
         if (profiles.getTarget() == null) {
             throw new IllegalArgumentException("TLSProfiles must define target profile");
+        }
+        for (Map.Entry<String, TLSProfile> entry : profiles.getProfiles().entrySet()) {
+            List<UserTerm> resume = entry.getValue().getRawFields().get("resume");
+            if (resume == null) {
+                continue;
+            }
+            if (effectiveTestRole(entry.getKey(), entry.getValue()) != TestRole.Target) {
+                throw new IllegalArgumentException("TLSProfiles resume is only valid for Target profiles");
+            }
+            TLSProfileValueNormalizer.toMaudeTerms("resume", resume);
+        }
+    }
+
+    private void validateRequestVersions(TLSProfiles profiles) {
+        TLSProfile client = profiles.getProfiles().values().stream()
+                .filter(p -> p.getTlsRole() == TLSRole.Client).findFirst().orElse(null);
+        if (client == null) {
+            return;
+        }
+        String versionField = client.getRawFields().containsKey("SupportedVersions")
+                ? "SupportedVersions" : "Version";
+        List<UserTerm> versions = TLSProfileValueNormalizer.toMaudeTerms(versionField,
+                client.getRawFields().get(versionField));
+        for (TLSProfile profile : profiles.getProfiles().values()) {
+            for (String field : List.of("renegotiation", "resumption2", "resumption3")) {
+                List<UserTerm> values = profile.getRawFields().get(field);
+                if (values == null || !isEnabled(values)) {
+                    continue;
+                }
+                String required = switch (field) {
+                    case "renegotiation", "resumption2" -> "TLS-12";
+                    default -> "TLS-13";
+                };
+                if (versions.stream().noneMatch(v -> required.equals(v.source()))) {
+                    throw new IllegalArgumentException(field + " requires the client to offer " + required
+                            + " in the current model");
+                }
+            }
         }
     }
 
@@ -208,21 +251,19 @@ public class TlsConfigurationRenderer {
             case "PSKKeyExchangeModes", "PskKeyExchangeModes" -> "ipsk-key-exchange-modes";
             case "KeyShares" -> "ikey-shares";
             case "CertificateRequest" -> "icertificateRequest";
-            case "Renegotiation" -> "irenegotiation";
+            // These are connection actions, not TLS-INITIALIZATION constructors.
+            // Emitting an iresumption2 token makes the generated Maude module invalid.
             case "SecureRenegotiation" -> "isecureRenegotiation";
-            case "NewSessionTicketReq", "NewSessionTicketRequest" -> "inewSessionTicketReq";
-            case "NewSessionTicketWait" -> "inewSessionTicketWait";
-            case "NewSessionTicketSize" -> "inewSessionTicketSize";
-            case "AppDataEchoBeforeNST" -> "iappDataEchoBeforeNST";
-            // The model's existing flag enables post-handshake application exchange
-            // regardless of where NewSessionTicket appears in the sequence.
-            case "AppDataEchoAfterHandshake" -> "iappDataEchoBeforeNST";
+            case "Heartbeat" -> "iheartbeat";
+            case "SessionTicket" -> "isessionTicket";
+            case "newSessionTicketCount" -> "iNthNewSessionTicket";
+            case "keyUpdateCount" -> "iNthKeyUpdate";
+            case "postHandshakeCount" -> "iNthPostHandshakeAuth";
+            case "applicationDataCount" -> "iNthApplicationData";
             case "ApplicationDataPayload" -> "iapplicationDataPayload";
-            case "Reconnect" -> "ireconnect";
-            case "EarlyDataReq", "EarlyDataRequest" -> "iearlyDataReq";
-            case "EarlyDataWait" -> "iearlyDataWait";
-            case "PostClientAuthReq", "PostClientAuthRequest" -> "ipostClientAuthReq";
-            case "PostClientAuthWait" -> "ipostClientAuthWait";
+            case "EarlyData", "earlyData", "EarlyDataReq", "EarlyDataRequest", "EarlyDataWait" -> "iearlyData";
+            case "earlyDataHandshake", "sendEarlyDataAt" -> "iSendEarlyDataAt";
+            case "PostHandshakeAuth", "postHandshakeAuth", "PostClientAuthReq", "PostClientAuthRequest", "PostClientAuthWait" -> "ipostHandshakeAuth";
             case "KeyUpdateReq", "KeyUpdateRequest" -> "ikeyUpdateReq";
             case "KeyUpdateWait" -> "ikeyUpdateWait";
             case "CKS", "Cks" -> "icks";
@@ -233,17 +274,20 @@ public class TlsConfigurationRenderer {
     private boolean isFlagField(String fieldName) {
         return switch (fieldName) {
             case "CertificateRequest",
-                    "Renegotiation",
+                    "renegotiation",
+                    "resumption2",
+                    "resumption3",
+                    "reconnectFull",
                     "SecureRenegotiation",
-                    "NewSessionTicketReq",
-                    "NewSessionTicketRequest",
-                    "NewSessionTicketWait",
-                    "AppDataEchoBeforeNST",
-                    "AppDataEchoAfterHandshake",
-                    "Reconnect",
+                    "Heartbeat",
+                    "SessionTicket",
+                    "earlyData",
                     "EarlyDataReq",
                     "EarlyDataRequest",
+                    "EarlyData",
                     "EarlyDataWait",
+                    "PostHandshakeAuth",
+                    "postHandshakeAuth",
                     "PostClientAuthReq",
                     "PostClientAuthRequest",
                     "PostClientAuthWait",
@@ -266,12 +310,35 @@ public class TlsConfigurationRenderer {
         if (values == null || values.isEmpty()) {
             return "nil";
         }
+        if ("SupportedGroups".equals(fieldName)
+                && TLSProfileValueNormalizer.hasOpenSslDefaultGroup(values)) {
+            values = expandOpenSslDefaultGroups(values, profiles.getProfile(profileName));
+        }
         values = TLSProfileValueNormalizer.toMaudeTerms(fieldName, values);
         StringJoiner joiner = new StringJoiner(" ");
         for (UserTerm value : values) {
             joiner.add(renderTerm(value, profileName, profiles));
         }
         return joiner.toString();
+    }
+
+    private List<UserTerm> expandOpenSslDefaultGroups(List<UserTerm> values, TLSProfile profile) {
+        if (!"openSSL".equals(profile.getLibraryName())
+                || !"3.5.5".equals(profile.getLibraryVersion())) {
+            throw new IllegalArgumentException("TLSProfiles SupportedGroups openssl-default has no "
+                    + "model group expansion for this OpenSSL version: " + profile.getLibraryVersion());
+        }
+        LinkedHashSet<UserTerm> expanded = new LinkedHashSet<>();
+        for (UserTerm value : values) {
+            if (TLSProfileValueNormalizer.isOpenSslDefaultGroup(value)) {
+                for (String group : OPENSSL_3_5_5_DEFAULT_MODEL_GROUPS) {
+                    expanded.add(new UserTerm.Atom(group));
+                }
+            } else {
+                expanded.add(value);
+            }
+        }
+        return List.copyOf(expanded);
     }
 
     private String renderTerm(UserTerm term, String profileName, TLSProfiles profiles) {

@@ -39,7 +39,7 @@ argument:
     ;
 
 byte_reference:
-    (BYTE_REF | INVALID_BYTE_REF) LPAREN BYTE_REF_ID RPAREN
+    (BYTE_REF | INVALID_BYTE_REF) LPAREN NAT RPAREN
     ;
 
 variable:
@@ -71,14 +71,14 @@ function_name:
     | 'addSupportedVersionExtension' | 'addSignatureAlgorithmExtension' | 'addSignatureAlgorithmCertExtension' | 'addSupportedGroupExtension' | 'addPSKExchangeModeExtension' | 'addCHPreSharedKeyExtension' | 'setCHPreSharedKeyBinder' | 'addSHPreSharedKeyExtension'
     | 'addExtensionLen' | 'addHandshakeLen' | 'addSupportedSignatureAlgorithmExtension' | 'addNamedCurvesExtension' | 'addPostHandshakeAuthExtension' | 'addEarlyDataExtension'
     | 'addPaddingExtension' | 'addECPointFormatsExtension' | 'addServerNameIndicationExtension' | ADD_HEARTBEAT_EXTENSION
-    | 'updateContext' | 'send' | 'recv' | 'buildClientHello' | BUILD_CLIENT_HELLO_OLD | 'buildServerHello' | 'buildEncryptedExtension' | 'buildECDHEServerKeyExchange' | 'buildECDHEServerKeyExchangeWithSignature' | 'buildECDHClientKeyExchange'
-    | 'echoApplicationData' | BUILD_EARLY_DATA
+    | 'updateContext' | 'send' | 'recv' | 'buildClientHello' | 'buildClientHelloOld' | BUILD_CLIENT_HELLO_OLD | 'buildServerHello' | 'buildEncryptedExtension' | 'buildECDHEServerKeyExchange' | 'buildECDHEServerKeyExchangeWithSignature' | 'buildECDHClientKeyExchange'
+    | BUILD_EARLY_DATA
     | 'buildCertificate' | 'buildCertificateVerify' | 'buildCertificateRequest' | 'buildChangeCipherSpec' | BUILD_HEARTBEAT | 'buildFinished' | 'buildAlert' | 'buildNewSessionTicket' | 'buildServerHelloDone'
     | 'buildRecord' | 'splitHandshakeRecord' | 'fragmentHandshakeRecord' | 'genCertificatePrivateKey' | 'getCertificate' | 'changeCertificate' | 'reEncryptRSAClientKeyExchange'
     | BUILD_CLIENT_KEY_EXCHANGE | GENERATE_PRE_MASTER_SECRET
     | 'buildInvalidPaddingRSAClientKeyExchange' | 'changeVerifyData' | 'changeProtocolVersion' | 'encrypt' | 'decrypt' | 'generateRandom' | BYTES | 'close'
     | 'generateTicket' | 'generatePSK' | 'setUpPSK' | SET_TICKET_AGE_MILLIS | 'generateEmptyCertificate' | 'generateVerifyData'
-    | 'addRenegotiationInfoExtension' | 'addCKSExtension' | 'addSessionTicketExtension' | 'addECHExtension' | BUILD_APPLICATION_DATA | ADD_OID_FILTERS_EXTENSION
+    | 'addRenegotiationInfoExtension' | 'addCKSExtension' | 'addSessionTicketExtension' | 'addECHExtension' | 'buildRetryConfigExtension' | BUILD_APPLICATION_DATA | ADD_OID_FILTERS_EXTENSION
     ;
 
 maude_constant_list:
@@ -281,7 +281,6 @@ BYTES: 'bytes';
 HEARTBEAT_CONTENT_TYPE: 'heartbeat';
 BYTE_REF: 'byteRef';
 INVALID_BYTE_REF: 'invalidByteRef';
-BYTE_REF_ID: 'B' [0-9]+;
 ENCRYPTED_PRE_MASTER_SECRET: 'encrypted-pre-master-secret';
 PSK_IDENTITY: 'psk-identity';
 TLS_RSA_PSK_WITH_AES_128_CBC_SHA: 'TLS-RSA-PSK-WITH-AES-128-CBC-SHA';

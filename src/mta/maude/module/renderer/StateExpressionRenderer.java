@@ -110,10 +110,10 @@ public class StateExpressionRenderer {
         }
         if (value instanceof UserTerm.Call call) {
             String state = call.name().toLowerCase(Locale.ROOT);
-            if (!"closed".equals(state) && !"error".equals(state)) {
+            if (!"closed".equals(state)) {
                 throw new IllegalArgumentException("ScenarioProperty state value '"
                         + call.source()
-                        + "' must be closed(TLS12), closed(TLS13), error(TLS12), or error(TLS13)");
+                        + "' must be error, done, closed(TLS12), or closed(TLS13)");
             }
             if (call.arguments().size() != 1 || !(call.arguments().get(0) instanceof UserTerm.Atom versionAtom)) {
                 throw new IllegalArgumentException("ScenarioProperty state value '"
@@ -123,18 +123,25 @@ public class StateExpressionRenderer {
             String role = expectedRole.isEmpty() ? endpoint.role() : expectedRole;
             return protocolStatePrefix(versionAtom.text())
                     + role
-                    + "-"
-                    + ("closed".equals(state) ? "CLOSED" : "ERROR");
+                    + "-CLOSED";
         }
         throw new IllegalArgumentException("Unsupported ScenarioProperty state value: " + value.source());
     }
 
     private String normalizeStateConstant(Endpoint endpoint, String attribute, String value) {
         String normalized = value.toUpperCase(Locale.ROOT).replace('_', '-');
-        if (!normalized.matches("V[23][CS]-(CLOSED|ERROR)")) {
+        if ("ERROR".equals(normalized) || "DONE".equals(normalized)) {
+            return switch (roleForStateAttribute(attribute)) {
+                case "C" -> "VC-" + normalized;
+                case "S" -> "VS-" + normalized;
+                default -> throw new IllegalArgumentException("ScenarioProperty " + value
+                        + " state requires a client or server state attribute");
+            };
+        }
+        if (!normalized.matches("V[23][CS]-CLOSED")) {
             throw new IllegalArgumentException("ScenarioProperty state value '"
                     + value
-                    + "' must be closed(TLS12), closed(TLS13), error(TLS12), error(TLS13), or a V2/V3 state constant");
+                    + "' must be done, error, closed(TLS12), closed(TLS13), or a V2/V3 closed state constant");
         }
         String actualRole = normalized.substring(2, 3);
         String expectedRole = roleForStateAttribute(attribute);

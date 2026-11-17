@@ -3,6 +3,7 @@ package mta.maude.module;
 import mta.maude.module.renderer.BehaviorDeviationSpecificationRenderer;
 import mta.maude.module.renderer.ScenarioPropertyRenderer;
 import mta.maude.module.renderer.TlsConfigurationRenderer;
+import mta.user.profile.TLSRole;
 
 import java.util.StringJoiner;
 
@@ -37,17 +38,11 @@ public class GeneratedTestModuleRenderer {
         joiner.add("smod " + spec.getModuleName() + " is");
         joiner.add("  protecting RUN-SCENARIO .");
         joiner.add("  protecting TLS-INITIAL-SYSTEM .");
-        joiner.add("  protecting TLS-ALL-VALUES .");
         joiner.add("  protecting SET{BehaviorDVSpec} .");
         for (String extraModule : spec.getExtraProtectingModules()) {
             joiner.add("  protecting " + extraModule + " .");
         }
         if (spec.getByteReferences() != null && !spec.getByteReferences().entries().isEmpty()) {
-            // ByteRefId and the byteRef constructors belong to the future formal model.
-            // Only generation-local IDs are declared here.
-            for (String id : spec.getByteReferences().entries().keySet()) {
-                joiner.add("  op " + id + " : -> ByteRefId .");
-            }
             for (var entry : spec.getByteReferences().entries().entrySet()) {
                 joiner.add("  --- " + entry.getKey() + " bound from " + entry.getValue().location()
                         + " (" + (entry.getValue().invalid() ? "invalidByte" : "byte")
@@ -56,6 +51,18 @@ public class GeneratedTestModuleRenderer {
         }
         joiner.add("");
         joiner.add(tlsConfigurationRenderer.renderEq(spec.getTlsConfigurationName(), spec.getTlsProfiles()));
+        spec.getTlsProfiles().getProfiles().values().stream()
+                .filter(profile -> profile.getTlsRole() == TLSRole.Client)
+                .findFirst()
+                .ifPresent(profile -> {
+                    var payload = profile.getRawFields().get("EarlyDataPayload");
+                    if (payload != null && !payload.isEmpty()) {
+                        if (payload.size() != 1 || !payload.get(0).source().matches("byteRef\\([0-9]+\\)")) {
+                            throw new IllegalArgumentException("EarlyDataPayload expects one bytes(...) value");
+                        }
+                        joiner.add("  eq earlyDataPayload = " + payload.get(0).source() + " .");
+                    }
+                });
         joiner.add("");
         joiner.add("  op " + spec.getInitialCwaName() + " : -> ConfWithAction .");
         joiner.add("  eq " + spec.getInitialCwaName() + " = {system | nil : nil} .");
@@ -90,7 +97,7 @@ public class GeneratedTestModuleRenderer {
         if (spec.getScenarioSpec() == null) {
             throw new IllegalArgumentException("Generated module spec has no scenario property");
         }
-        if (!"runScenario".equals(spec.getRunner()) && !"runScenarioCWA".equals(spec.getRunner())) {
+        if (!"runScenario".equals(spec.getRunner())) {
             throw new IllegalArgumentException("Unsupported runner: " + spec.getRunner());
         }
     }

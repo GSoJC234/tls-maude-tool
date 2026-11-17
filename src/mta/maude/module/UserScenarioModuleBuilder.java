@@ -82,7 +82,7 @@ public class UserScenarioModuleBuilder {
         spec.setBehaviorDeviationSpecification(behavior);
         spec.setValueDomainsSpec(valueDomains);
         spec.setScenarioSpec(scenarioSpec);
-        spec.setByteReferences(ByteReferenceRegistry.lower(spec));
+        spec.setByteReferences(ByteReferenceRegistry.lower(spec, profilePath));
         applyDefaults(spec, profilePath.toAbsolutePath().normalize().getParent());
         return spec;
     }
@@ -126,12 +126,10 @@ public class UserScenarioModuleBuilder {
     }
 
     public void applyDefaults(GeneratedTestModuleSpec spec, Path searchStart) {
-        String protocolVersion = inferProtocolVersion(spec.getTlsProfiles());
-        spec.setProtocolVersion(protocolVersion);
-        spec.setBaseLoadPath(defaultBaseLoadPath(protocolVersion, searchStart));
+        spec.setBaseLoadPath(defaultBaseLoadPath(searchStart));
         spec.setRunner("runScenario");
         spec.setNat(null);
-        spec.setExpectedResultSort("List{Scen}");
+        spec.setExpectedResultSort("PreList{Scen}");
     }
 
     public String inferProtocolVersion(TLSProfiles profiles) {
@@ -151,22 +149,40 @@ public class UserScenarioModuleBuilder {
         return versions.iterator().next();
     }
 
-    public String defaultBaseLoadPath(String protocolVersion, Path searchStart) {
-        String fileName = switch (protocolVersion) {
-            case "TLS-12" -> "5246-base.maude";
-            case "TLS-13" -> "8446-base.maude";
-            default -> throw new IllegalArgumentException("Unsupported TLS protocol version: " + protocolVersion);
-        };
+    public String defaultBaseLoadPath(Path searchStart) {
+        String configuredModelDir = System.getenv("MTA_MAUDE_MODEL_DIR");
+        if (configuredModelDir != null && !configuredModelDir.isBlank()) {
+            Path base = Path.of(configuredModelDir).resolve("requirements/base.maude")
+                    .toAbsolutePath().normalize();
+            if (!Files.isRegularFile(base)) {
+                throw new IllegalArgumentException("MTA_MAUDE_MODEL_DIR has no requirements/base.maude: "
+                        + configuredModelDir);
+            }
+            return base.toString();
+        }
 
-        Path relative = Path.of("maude", "requirements", fileName);
-        Path projectRoot = findProjectRoot(searchStart, relative);
-        if (projectRoot == null) {
-            projectRoot = findProjectRoot(Path.of("").toAbsolutePath().normalize(), relative);
+        Path cwd = Path.of("").toAbsolutePath().normalize();
+        Path relative = Path.of("requirements", "base.maude");
+        for (Path start : List.of(searchStart, cwd)) {
+            Path projectRoot = findProjectRoot(start, relative);
+            if (projectRoot != null) {
+                return projectRoot.resolve(relative).toString();
+            }
+            projectRoot = findProjectRoot(start, Path.of("maude").resolve(relative));
+            if (projectRoot != null) {
+                return projectRoot.resolve("maude").resolve(relative).toString();
+            }
+            Path sibling = start.toAbsolutePath().normalize();
+            while (sibling != null) {
+                Path candidate = sibling.resolveSibling("tls-maude-model").resolve(relative);
+                if (Files.isRegularFile(candidate)) {
+                    return candidate.toString();
+                }
+                sibling = sibling.getParent();
+            }
         }
-        if (projectRoot != null) {
-            return projectRoot.resolve(relative).toAbsolutePath().normalize().toString();
-        }
-        return relative.toString();
+        throw new IllegalArgumentException("Cannot locate current Maude requirements/base.maude; "
+                + "set MTA_MAUDE_MODEL_DIR to the tls-maude-model directory");
     }
 
     private void collectProtocolVersion(Set<String> versions, TLSProfile profile) {

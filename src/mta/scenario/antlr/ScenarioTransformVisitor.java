@@ -176,7 +176,8 @@ public class ScenarioTransformVisitor extends ScenarioBaseVisitor<String> {
     @Override
     public String visitByte_reference(ScenarioParser.Byte_referenceContext ctx) {
         boolean invalid = ctx.getStart().getText().equals("invalidByteRef");
-        return "session.byteRef(" + javaStringLiteral(ctx.BYTE_REF_ID().getText()) + ", " + invalid + ")";
+        String id = ctx.NAT().getText();
+        return "session.byteRef(" + javaStringLiteral(id) + ", " + invalid + ")";
     }
 
     @Override
@@ -239,7 +240,7 @@ public class ScenarioTransformVisitor extends ScenarioBaseVisitor<String> {
 
     @Override
     public String visitFunction_name(ScenarioParser.Function_nameContext ctx) {
-        return ctx.getText();
+        return "buildClientHelloOld".equals(ctx.getText()) ? "buildClientHello_old" : ctx.getText();
     }
 
     @Override

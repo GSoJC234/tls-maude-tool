@@ -9,7 +9,6 @@ public interface Protocol {
     void close(String alias);
     Variable recv(String alias);
     void send(String alias, Variable msg);
-    void echoApplicationData(String alias);
     void checkConnection(String alias);
     void changeProtocolVersion(String alias, Variable version);
     Variable encrypt(String alias, Variable message);
@@ -58,6 +57,8 @@ public interface Protocol {
     /** Generates a 48-byte TLS RSA premaster secret; ZERO_NONCE requests 48 zero bytes. */
     Variable generatePreMasterSecret(Variable protocolVersion, Random nonce);
     Variable earlyDataPayload();
+    /** Generates a NewSessionTicket with the 32-byte default identity size. */
+    Variable generateTicket(Variable nonce);
     Variable generateTicket(Variable ticketSize, Variable nonce);
     Variable generatePSK(String alias, Variable ticket);
     void setTicketAgeMillis(String alias, Variable ticket, Variable ageMillis);
@@ -101,8 +102,22 @@ public interface Protocol {
     Variable buildClientHello_old(String alias, Variable handshake_type, Variable versions, Variable ciphers_len, Variable ciphers, Variable random, Variable sessionIdLen, Variable sessionId, Variable compression_len, Variable methods);
     Variable buildClientHello(String alias, Variable handshake_type, Variable versions, Variable ciphers_len, Variable ciphers, Variable random, Variable sessionId, Variable sessionIdSize, Variable compression_len, Variable methods);
     Variable buildServerHello(String alias, Variable handshake_type, Variable version, Variable suite, Variable random, Variable session_len, Variable sessionId, Variable compression);
-    Variable buildECDHEServerKeyExchange(String alias, Variable handshake_type, Variable curve_type, Variable named_curve, Variable ec_private, Variable signature_key);
-    /** Builds ECDHE ServerKeyExchange signed with the explicitly requested TLS 1.2 signature scheme. */
+    /**
+     * Legacy ECDHE ServerKeyExchange builder. New scenarios should explicitly provide the
+     * signature algorithm so that the wire field and the generated signature stay consistent.
+     */
+    @Deprecated
+    Variable buildECDHEServerKeyExchange(String alias, Variable handshake_type, Variable curve_type,
+            Variable named_curve, Variable ec_private, Variable signature_key);
+    /** Builds ECDHE ServerKeyExchange using the requested TLS 1.2 signature scheme. */
+    Variable buildECDHEServerKeyExchange(String alias, Variable handshake_type,
+            Variable curve_type, Variable named_curve, Variable ec_private,
+            Variable signature_key, Variable signature_algorithm);
+    /**
+     * Compatibility alias for scenarios created before the explicit-algorithm overload became
+     * canonical.
+     */
+    @Deprecated
     Variable buildECDHEServerKeyExchangeWithSignature(String alias, Variable handshake_type,
             Variable curve_type, Variable named_curve, Variable ec_private,
             Variable signature_key, Variable signature_algorithm);
@@ -135,6 +150,7 @@ public interface Protocol {
     Variable buildChangeCipherSpec(String alias, boolean ccsProtocolTypeValid);
     Variable buildChangeCipherSpec(String alias, Variable ccsProtocolTypeValid);
     /** Keeps the declared heartbeat payload length independent of the actual payload bytes. */
+    Variable buildHeartbeat(String alias, Variable heartbeatType, Variable declaredPayloadLength);
     Variable buildHeartbeat(String alias, Variable heartbeatType, Variable declaredPayloadLength,
                             Variable payload, Variable padding);
     Variable buildApplicationData(String alias, Variable payload);
@@ -170,6 +186,9 @@ public interface Protocol {
     /** Adds the fixed-type ECH extension with caller-supplied body bytes. */
     void addECHExtension(String alias, Variable extension_len, Variable handshake_message,
                          Variable extension_data);
+    /** Adds one ECH retry extension to EncryptedExtensions from its body bytes. */
+    void buildRetryConfigExtension(String alias, Variable extension_len,
+                                   Variable handshake_message, Variable retry_configs);
     void addPaddingExtension(String alias, Variable padding_length, Variable padding_pattern,
                              Variable handshake_message);
     void addHeartbeatExtension(String alias, Variable heartbeatMode, Variable handshakeMessage);

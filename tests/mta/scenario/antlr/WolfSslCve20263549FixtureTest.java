@@ -14,7 +14,7 @@ public final class WolfSslCve20263549FixtureTest {
     private WolfSslCve20263549FixtureTest() { }
 
     public static void main(String[] args) throws Exception {
-        Path fixture = Path.of("tests/fixtures/cve-2026-3549");
+        Path fixture = Path.of("tests/fixtures/old/cve-2026-3549");
         String scenario = Files.readString(fixture.resolve("assumed_scenario.tester_scenario"));
         String targetVersion = new TLSProfileLoader()
                 .loadTLSProfiles(fixture.resolve("tlsprofile.dsl"))
@@ -33,7 +33,7 @@ public final class WolfSslCve20263549FixtureTest {
         check(parser.getNumberOfSyntaxErrors() == 0, "assumed ECH scen did not parse");
         check(generated.contains("session.addECHExtension(\"N1 . CI\", "),
                 "scen did not add the byte-backed ECH extension");
-        check(generated.contains("session.byteRef(\"B0\", true)"),
+        check(generated.contains("session.byteRef(\"0\", true)"),
                 "scen lost invalidByte provenance");
 
         Path directory = Files.createTempDirectory("cve-2026-3549-scen-");

@@ -64,15 +64,21 @@ public class GeneratedScenarioResultExtractor {
     public List<String> extractTesterScenarios(String maudeOutput) {
         ResultBlock result = readResultBlock(maudeOutput);
         if (!result.isScenarioResult()) {
-            throw new IllegalArgumentException("Expected List{Scen} or NeList{Scen} result, found " + result.sort);
+            throw new IllegalArgumentException("Expected scenario list result, found " + result.sort);
         }
         if (isEmptyList(result.term)) {
             return List.of();
         }
 
-        validateGeneratedScenarioTerm(result.term);
-        String inner = stripOuterList(result.term);
-        List<String> rawScenarios = splitScenarioList(inner);
+        List<String> rawScenarios;
+        if ("PreList{Scen}".equals(result.sort)) {
+            rawScenarios = splitPreList(result.term);
+        } else if ("Scen".equals(result.sort)) {
+            rawScenarios = List.of(result.term);
+        } else {
+            validateGeneratedScenarioTerm(result.term);
+            rawScenarios = splitScenarioList(stripOuterList(result.term));
+        }
         Set<String> normalizedScenarios = new LinkedHashSet<String>();
         for (String rawScenario : rawScenarios) {
             String scenario = normalizeScenario(rawScenario);
@@ -108,8 +114,33 @@ public class GeneratedScenarioResultExtractor {
         String compact = term.replaceAll("\\s+", "");
         return compact.equals("[]")
                 || compact.equals("([]).List{Scen}")
+                || compact.equals("(nil).Scen")
                 || compact.equals("nil")
                 || compact.isEmpty();
+    }
+
+    private List<String> splitPreList(String term) {
+        String remaining = term.trim();
+        List<String> scenarios = new ArrayList<>();
+        while (!remaining.isEmpty()) {
+            if (!remaining.startsWith("(")) {
+                throw new IllegalArgumentException("Unexpected PreList{Scen} suffix: " + remaining);
+            }
+            int closing = findMatching(remaining, 0, '(', ')');
+            String item = remaining.substring(1, closing).trim();
+            remaining = remaining.substring(closing + 1).trim();
+            if ("nil".equals(item)) {
+                if (!".Scen".equals(remaining)) {
+                    throw new IllegalArgumentException("Malformed PreList{Scen} terminator: " + remaining);
+                }
+                return scenarios;
+            }
+            if (item.isEmpty()) {
+                throw new IllegalArgumentException("Empty scenario in PreList{Scen}");
+            }
+            scenarios.add(item);
+        }
+        throw new IllegalArgumentException("PreList{Scen} has no (nil).Scen terminator");
     }
 
     private void validateGeneratedScenarioTerm(String term) {
@@ -286,7 +317,8 @@ public class GeneratedScenarioResultExtractor {
         }
 
         private boolean isScenarioResult() {
-            return sort.equals("List{Scen}") || sort.equals("NeList{Scen}");
+            return sort.equals("Scen") || sort.equals("List{Scen}") || sort.equals("NeList{Scen}")
+                    || sort.equals("PreList{Scen}");
         }
     }
 }

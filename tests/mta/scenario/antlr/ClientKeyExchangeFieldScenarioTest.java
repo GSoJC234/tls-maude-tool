@@ -10,30 +10,30 @@ public final class ClientKeyExchangeFieldScenarioTest {
     public static void main(String[] args) {
         assertTransform(
                 "v[7] := buildClientKeyExchange(N1 . CI, c[client-key-exchange], v[1], v[2], "
-                        + "invalidByteRef(B0));",
+                        + "invalidByteRef(0));",
                 "Variable v7 = session.buildClientKeyExchange(\"N1 . CI\", "
                         + "session.constant(HandshakeMessageType.CLIENT_KEY_EXCHANGE), v1, v2, "
-                        + "session.byteRef(\"B0\", true));\n");
+                        + "session.byteRef(\"0\", true));\n");
         assertTransform(
                 "v[8] := buildClientKeyExchange(N1 . CI, c[client-key-exchange], v[1], v[2], "
-                        + "byteRef(B0), invalidByteRef(B1));",
+                        + "byteRef(0), invalidByteRef(1));",
                 "Variable v8 = session.buildClientKeyExchange(\"N1 . CI\", "
                         + "session.constant(HandshakeMessageType.CLIENT_KEY_EXCHANGE), v1, v2, "
-                        + "session.byteRef(\"B0\", false), session.byteRef(\"B1\", true));\n");
+                        + "session.byteRef(\"0\", false), session.byteRef(\"1\", true));\n");
         assertTransform(
                 "v[4] := buildClientKeyExchange(N1 . CI, c[client-key-exchange], v[1], v[2], "
-                        + "c[encrypted-pre-master-secret], invalidByteRef(B0));",
+                        + "c[encrypted-pre-master-secret], invalidByteRef(0));",
                 "Variable v4 = session.buildClientKeyExchange(\"N1 . CI\", "
                         + "session.constant(HandshakeMessageType.CLIENT_KEY_EXCHANGE), v1, v2, "
                         + "session.constant(ClientKeyExchangeField.ENCRYPTED_PREMASTER_SECRET), "
-                        + "session.byteRef(\"B0\", true));\n");
+                        + "session.byteRef(\"0\", true));\n");
         assertTransform(
                 "v[5] := buildClientKeyExchange(N1 . CI, c[client-key-exchange], v[1], v[2], "
-                        + "c[psk-identity], invalidByteRef(B1));",
+                        + "c[psk-identity], invalidByteRef(1));",
                 "Variable v5 = session.buildClientKeyExchange(\"N1 . CI\", "
                         + "session.constant(HandshakeMessageType.CLIENT_KEY_EXCHANGE), v1, v2, "
                         + "session.constant(ClientKeyExchangeField.PSK_IDENTITY), "
-                        + "session.byteRef(\"B1\", true));\n");
+                        + "session.byteRef(\"1\", true));\n");
         assertTransform(
                 "v[6] := buildClientKeyExchange(N1 . CI, c[client-key-exchange], v[1], v[2]);",
                 "Variable v6 = session.buildClientKeyExchange(\"N1 . CI\", "

@@ -54,7 +54,6 @@ import org.bouncycastle.util.io.pem.PemObject;
 import org.bouncycastle.util.io.pem.PemReader;
 import mta.protocol.Protocol;
 import mta.protocol.Variable;
-import mta.scenario.action.BuildECDHEServerKeyExchangeWithSignatureAction;
 import mta.scenario.action.FragmentHandshakeRecordAction;
 import mta.scenario.TargetExecutionMetadata;
 import mta.scenario.MitmRuntimeConfig;
@@ -85,6 +84,7 @@ import org.apache.logging.log4j.Logger;
 public class TLSSession implements Protocol {
     private static final Logger LOGGER = LogManager.getLogger(TLSSession.class);
     private static final int SESSION_ID_BASELINE_SIZE = 32;
+    private static final int NEW_SESSION_TICKET_DEFAULT_SIZE = 32;
 
     protected AliasedConnection connection;
     private WorkflowTrace trace;
@@ -276,11 +276,6 @@ public class TLSSession implements Protocol {
                     "send requires a protocol message or record/message variable");
         }
         trace.addTlsAction(action);
-    }
-
-    @Override
-    public void echoApplicationData(String alias) {
-        trace.addTlsAction(new SendAction(alias, new ApplicationMessage()));
     }
 
     @Override
@@ -494,6 +489,11 @@ public class TLSSession implements Protocol {
     }
 
     @Override
+    public Variable generateTicket(Variable nonce) {
+        return generateTicket(constant(NEW_SESSION_TICKET_DEFAULT_SIZE), nonce);
+    }
+
+    @Override
     public Variable generateTicket(Variable ticketSize, Variable nonce) {
         List<SessionTicket> container = new ArrayList<>();
 
@@ -502,16 +502,8 @@ public class TLSSession implements Protocol {
         sessionTicket.setTicketNonce((byte[]) nonce.getValue().get(0));
         sessionTicket.setTicketNonceLength(sessionTicket.getTicketNonce().getValue().length);
 
-        Object configuredTicketSize = ticketSize.getValue().get(0);
-        if (!(configuredTicketSize instanceof Number)) {
-            throw new IllegalArgumentException("Ticket size must be numeric");
-        }
-
-        int identitySize = ((Number) configuredTicketSize).intValue();
-        if (identitySize < 0 || identitySize > 0xFFFF) {
-            throw new IllegalArgumentException(
-                    "Ticket size must fit the TLS uint16 length field: " + identitySize);
-        }
+        int identitySize = RawFieldBytes.unsigned(ticketSize.getValue(), 2,
+                "NewSessionTicket identity size");
 
         SecureRandom rnd = new SecureRandom();
         byte[] identity = new byte[identitySize];
@@ -1529,7 +1521,17 @@ public class TLSSession implements Protocol {
     }
 
     @Override
+    @Deprecated
     public Variable buildECDHEServerKeyExchange(String alias, Variable handshake_type, Variable curve_type, Variable named_curve, Variable ec_private, Variable signature_key) {
+        return buildECDHEServerKeyExchange(
+                alias, handshake_type, curve_type, named_curve, ec_private, signature_key,
+                constant(SignatureAlgorithm.ECDSA_SHA256));
+    }
+
+    @Override
+    public Variable buildECDHEServerKeyExchange(
+            String alias, Variable handshake_type, Variable curve_type, Variable named_curve,
+            Variable ec_private, Variable signature_key, Variable signature_algorithm) {
         List<ProtocolMessage> container = new ArrayList<>();
 
         BuildECDHEServerKeyExchangeAction action = new BuildECDHEServerKeyExchangeAction(alias, container);
@@ -1538,26 +1540,20 @@ public class TLSSession implements Protocol {
         action.setNamedCurve(named_curve.getValue());
         action.setECPrivateKey((List<byte[]>) ec_private.getValue());
         action.setSignatureKey((List<byte[]>) signature_key.getValue());
+        action.setSignatureAlgorithm(signature_algorithm.getValue());
         trace.addTlsAction(action);
 
         return new ProtocolMessageVariable(container);
     }
 
     @Override
+    @Deprecated
     public Variable buildECDHEServerKeyExchangeWithSignature(
             String alias, Variable handshake_type, Variable curve_type, Variable named_curve,
             Variable ec_private, Variable signature_key, Variable signature_algorithm) {
-        List<ProtocolMessage> container = new ArrayList<>();
-        BuildECDHEServerKeyExchangeWithSignatureAction action =
-                new BuildECDHEServerKeyExchangeWithSignatureAction(alias, container);
-        action.setHandshakeType(handshake_type.getValue());
-        action.setCurveType(curve_type.getValue());
-        action.setNamedCurve(named_curve.getValue());
-        action.setECPrivateKey((List<byte[]>) ec_private.getValue());
-        action.setSignatureKey((List<byte[]>) signature_key.getValue());
-        action.setSignatureAlgorithm(signature_algorithm.getValue());
-        trace.addTlsAction(action);
-        return new ProtocolMessageVariable(container);
+        return buildECDHEServerKeyExchange(
+                alias, handshake_type, curve_type, named_curve, ec_private, signature_key,
+                signature_algorithm);
     }
 
     @Override
@@ -1823,6 +1819,13 @@ public class TLSSession implements Protocol {
             throw new IllegalArgumentException("CCS payload validity must be one boolean value");
         }
         return buildChangeCipherSpec(alias, value);
+    }
+
+    @Override
+    public Variable buildHeartbeat(String alias, Variable heartbeatType, Variable declaredPayloadLength) {
+        return buildHeartbeat(alias, heartbeatType, declaredPayloadLength,
+                new ConstantVariable<>(List.of(new byte[] {0x41})),
+                new ConstantVariable<>(List.of(new byte[16])));
     }
 
     @Override
@@ -2158,6 +2161,12 @@ public class TLSSession implements Protocol {
             Variable handshake_message, Variable extension_data) {
         addFixedTypeExtension(alias, extension_len, handshake_message,
                 ExtensionType.ENCRYPTED_CLIENT_HELLO, extension_data.getValue());
+    }
+
+    @Override
+    public void buildRetryConfigExtension(String alias, Variable extension_len,
+            Variable handshake_message, Variable retry_configs) {
+        addECHExtension(alias, extension_len, handshake_message, retry_configs);
     }
 
     private void addFixedTypeExtension(String alias, Variable extension_len,
