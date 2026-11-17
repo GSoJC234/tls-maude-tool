@@ -4,6 +4,7 @@ TLSProfiles:
     CertificatePath: "/certs/server-ecc-cert.pem"
     PrivateKeyPath: "/certs/server-ecc-key.pem"
     TestRole: Tester
+    applicationDataCount: 1
     TLSRole: Server
     NodeId: N1.SI
     CACertificateType: ecdsa
@@ -13,16 +14,20 @@ TLSProfiles:
     Version: TLS12
     CipherSuites: [TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256]
     Compressions: [null]
-    NewSessionTicketReq: true
-    NewSessionTicketSize: 32
+    SupportedGroups: [secp256r1]
+    SignatureAlgorithms: [ecdsa_secp256r1_sha256]
+    ECPointFormats: [uncompressed]
+    SessionTicket: true
+    ApplicationDataReq: true
     ServerApplicationData: bytes(0x01)
   target:
     TestRole: Target
+    applicationDataCount: 1
     TLSRole: Client
     LibraryName: "wolfSSL"
     LibraryVersion: "5.3.0"
     LibraryPath: "/opt/wolfssl-src/examples/client/client"
-    Reconnect: true
+    resume: true
     CACertificatePath: "/certs/ca-cert.pem"
     CertificatePath: "/certs/client-ecc-cert.pem"
     PrivateKeyPath: "/certs/client-ecc-key.pem"
@@ -34,3 +39,7 @@ TLSProfiles:
     Version: TLS12
     CipherSuites: [TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256]
     Compressions: [null]
+    SupportedGroups: [secp256r1]
+    SignatureAlgorithms: [ecdsa_secp256r1_sha256]
+    ECPointFormats: [uncompressed]
+    SessionTicket: true

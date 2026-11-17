@@ -1,6 +1,6 @@
 connect(N1 . CI);
 v[0] := generateRandom(nonce(N1 . CI, 0));
-v[1] := buildClientHello(N1 . CI, c[client-hello], c[TLS-12], c[valid], c[TLS-ECDHE-RSA-WITH-AES-128-GCM-SHA256], v[0], c[sessionId(31)], c[sessionIdSize(31)], c[valid], c[no-compression]);
+v[1] := buildClientHello(N1 . CI, c[client-hello], c[TLS-12], c[valid], c[TLS-ECDHE-RSA-WITH-AES-128-GCM-SHA256], v[0], byteRef(0), c[sessionIdSize(31)], c[valid], c[no-compression]);
 addSupportedGroupExtension(N1 . CI, c[valid], v[1], c[secp256r1]);
 addSignatureAlgorithmExtension(N1 . CI, c[valid], v[1], c[{rsa, sha256}]);
 addExtensionLen(N1 . CI, c[valid], v[1]);

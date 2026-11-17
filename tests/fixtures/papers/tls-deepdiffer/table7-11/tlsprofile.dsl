@@ -20,6 +20,7 @@ TLSProfiles:
     LibraryName: "MatrixSSL"
     LibraryVersion: "4.5.1 (Docker source commit 69b5f2c6c335ebc18a131822660bbfa536dcf5d2)"
     LibraryPath: "/opt/matrixssl/apps/ssl/server"
+    DockerImage: "tls-library-docker/papers-tls-deepdiffer-table7-17-18-19:latest"
     CACertificatePath: "/certs/ca-cert.pem"
     CertificatePath: "/certs/server-rsa-cert.pem"
     PrivateKeyPath: "/certs/server-rsa-key.pem"

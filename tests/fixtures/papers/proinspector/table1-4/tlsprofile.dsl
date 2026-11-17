@@ -15,7 +15,7 @@ TLSProfiles:
     SupportedVersions: [TLS13]
     SupportedGroups: [secp256r1]
     KeyShares: [secp256r1]
-    SignatureAlgorithms: [rsa_pss_rsae_sha256]
+    SignatureAlgorithms: [rsa_pss_rsae_sha256, rsa_pkcs1_sha256]
   target:
     TestRole: Target
     TLSRole: Server
@@ -35,4 +35,4 @@ TLSProfiles:
     Compressions: [null]
     SupportedVersions: [TLS13]
     SupportedGroups: [secp256r1]
-    SignatureAlgorithms: [rsa_pss_rsae_sha256]
+    SignatureAlgorithms: [rsa_pss_rsae_sha256, rsa_pkcs1_sha256]

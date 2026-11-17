@@ -26,6 +26,7 @@ TLSProfiles:
     LibraryName: "wolfSSL"
     LibraryVersion: "5.5.0"
     LibraryPath: "/opt/callbacks_server"
+    DockerImage: "tls-library-docker/papers-dy-fuzzer-table2-7:latest"
     CACertificateType: rsa
     CertificateType: rsa
     PrivateKeyType: rsa

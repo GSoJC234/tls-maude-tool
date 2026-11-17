@@ -1,6 +1,7 @@
 TLSProfiles:
   tester:
     TestRole: Tester
+    applicationDataCount: 1
     TLSRole: Client
     CACertificatePath: "/certs/ca-cert.pem"
     CertificatePath: "/certs/client-rsa-cert.pem"
@@ -17,6 +18,7 @@ TLSProfiles:
     ClientApplicationData: byte("779af7ee9c61067ad12ab26eab53be98e08c730403dbacb5e8d2ea31c94cf0cb")
   target:
     TestRole: Target
+    applicationDataCount: 1
     TLSRole: Server
     LibraryName: "openSSL"
     LibraryVersion: "1.0.1a"

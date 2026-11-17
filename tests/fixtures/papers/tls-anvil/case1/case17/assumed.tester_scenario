@@ -21,7 +21,6 @@ v[1] := buildClientHello(N1 . CI, c[client-hello], c[TLS-12], c[valid], c[
     TLS-ECDHE-PSK-WITH-NULL-SHA256 TLS-ECDHE-ECDSA-WITH-AES-128-CCM-8
     TLS-ECDHE-ECDSA-WITH-AES-256-CCM-8 TLS-RSA-WITH-AES-128-CBC-SHA
 ], v[0], c[sessionId(0)], c[sessionIdSize(0)], c[valid], c[no-compression]);
-addSupportedGroupExtension(N1 . CI, c[valid], v[1], bytes(0x7B7C));
 addECPointFormatsExtension(N1 . CI, c[valid], v[1], c[uncompressed]);
 addRenegotiationInfoExtension(N1 . CI, c[valid], v[1]);
 addSignatureAlgorithmExtension(N1 . CI, c[valid], v[1], c[

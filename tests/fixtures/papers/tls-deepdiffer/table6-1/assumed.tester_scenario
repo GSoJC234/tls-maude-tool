@@ -33,7 +33,7 @@ v[16] := recv(N1 . CI);
 updateContext(N1 . CI, v[16], false);
 v[17] := recv(N1 . CI);
 updateContext(N1 . CI, v[17], false);
-v[18] := buildHeartbeat(N1 . CI, bytes(0x01), c[65535], bytes(0x41), byteRef(B0));
+v[18] := buildHeartbeat(N1 . CI, bytes(0x01), c[65535], bytes(0x41), byteRef(0));
 v[19] := buildRecord(N1 . CI, c[heartbeat], c[TLS-12], c[valid], v[18]);
 updateContext(N1 . CI, v[19], true);
 v[20] := encrypt(N1 . CI, v[19]);

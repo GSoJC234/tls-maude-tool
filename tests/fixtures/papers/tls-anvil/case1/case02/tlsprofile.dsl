@@ -24,6 +24,7 @@ TLSProfiles:
     LibraryName: "MatrixSSL"
     LibraryVersion: "4.3.0"
     LibraryPath: "/opt/matrixssl/apps/ssl/client"
+    DockerImage: "tls-library-docker/papers-tls-anvil-case1:latest"
     CACertificatePath: "/certs/ca-cert.pem"
     CertificatePath: "/certs/client-rsa-cert.pem"
     PrivateKeyPath: "/certs/client-rsa-key.pem"

@@ -1,4 +1,4 @@
 BehaviorDeviationSpecification:
   - BehaviorId: deviation1
-    Conditions: ruleLabel = buildClientHello and node = client and nthHandshake = 2
+    Conditions: ruleLabel = buildClientHello and node = client
     Modifications: remove(pskKeyExchangeMode)

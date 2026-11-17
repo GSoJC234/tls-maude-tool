@@ -4,42 +4,46 @@ TLSProfiles:
     CertificatePath: "/certs/client-rsa-cert.pem"
     PrivateKeyPath: "/certs/client-rsa-key.pem"
     TestRole: Tester
+    newSessionTicketCount: 1
+    applicationDataCount: 1
     TLSRole: Client
-    CACertificateType: rsa
+    CACertificateType: ecdsa
     CertificateType: rsa
     PrivateKeyType: rsa
-    CertificateSignatureAlgorithm: {rsa,sha256}
+    CertificateSignatureAlgorithm: {ecdsa,sha256}
     Version: TLS13
     CipherSuites: [TLS_AES_128_GCM_SHA256]
     Compressions: [null]
-    SupportedGroups: [secp256r1]
-    SignatureAlgorithms: [rsa_pss_rsae_sha256]
+    SupportedGroups: [secp521r1, secp256r1]
+    SignatureAlgorithms: [rsa_pss_rsae_sha256, rsa_pkcs1_sha256, ecdsa_secp256r1_sha256]
     SupportedVersions: [TLS13]
-    KeyShares: [secp256r1]
-    NewSessionTicketWait: true
-    Reconnect: true
-    ClientApplicationData: byte("e36fab801ea1c9ff94bd762a0da994ed597c4d4e2cdb3c559f194b10905d686e")
+    KeyShares: [secp521r1]
+    SessionTicket: true
+    ApplicationDataReq: true
   target:
     CACertificatePath: "/certs/ca-cert.pem"
     CertificatePath: "/certs/server-rsa-cert.pem"
     PrivateKeyPath: "/certs/server-rsa-key.pem"
     TestRole: Target
+    newSessionTicketCount: 1
+    applicationDataCount: 1
     TLSRole: Server
+    resume: true
     LibraryName: "wolfSSL"
     LibraryVersion: "5.5.0"
     LibraryPath: "/opt/wolfssl-server"
-    CACertificateType: rsa
+    CACertificateType: ecdsa
     CertificateType: rsa
     PrivateKeyType: rsa
-    CertificateSignatureAlgorithm: {rsa,sha256}
+    CertificateSignatureAlgorithm: {ecdsa,sha256}
     Version: TLS13
     CipherSuites: [TLS_AES_128_GCM_SHA256]
     Compressions: [null]
-    NewSessionTicketReq: true
+    CertificateRequest: false
+    SessionTicket: true
     HelloRetryRequest: true
     SupportedGroups: [secp256r1]
-    SignatureAlgorithms: [rsa_pss_rsae_sha256]
+    SignatureAlgorithms: [rsa_pss_rsae_sha256, ecdsa_secp256r1_sha256]
     SupportedVersions: [TLS13]
     KeyShares: [secp256r1]
-    AppDataEchoBeforeNST: true
     PSKKeyExchangeModes: [psk_dhe_ke]

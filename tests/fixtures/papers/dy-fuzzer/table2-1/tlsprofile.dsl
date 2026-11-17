@@ -15,7 +15,6 @@ TLSProfiles:
     SecureRenegotiation: true
     SupportedGroups: [secp256r1]
     SignatureAlgorithms: [rsa_pkcs1_sha256]
-    Renegotiation: true
   target:
     CACertificatePath: "/certs/ca-cert.pem"
     CertificatePath: "/certs/server-rsa-cert.pem"

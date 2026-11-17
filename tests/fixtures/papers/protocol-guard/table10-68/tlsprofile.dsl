@@ -2,6 +2,8 @@ TLSProfiles:
   tester:
     TestRole: Tester
     TLSRole: Client
+    newSessionTicketCount: 1
+    SessionTicket: true
     CACertificatePath: "/certs/ca-cert.pem"
     CertificatePath: "/certs/client-ecc-cert.pem"
     PrivateKeyPath: "/certs/client-ecc-key.pem"
@@ -17,10 +19,12 @@ TLSProfiles:
     KeyShares: [secp256r1]
     SignatureAlgorithms: [ecdsa_secp256r1_sha256]
     PSKKeyExchangeModes: [psk_dhe_ke]
-    Reconnect: true
+    reconnectFull: true
   target:
     TestRole: Target
     TLSRole: Server
+    newSessionTicketCount: 1
+    SessionTicket: true
     LibraryName: "TLSE"
     LibraryVersion: "commit-1af154"
     LibraryPath: "/opt/tlse/build/examples/tlshelloworld"

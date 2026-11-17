@@ -35,4 +35,5 @@ TLSProfiles:
     Compressions: [null]
     SupportedVersions: [TLS13]
     SupportedGroups: [secp256r1]
+    KeyShares: [secp256r1]
     SignatureAlgorithms: [ecdsa_secp256r1_sha256, rsa_pkcs1_sha256]

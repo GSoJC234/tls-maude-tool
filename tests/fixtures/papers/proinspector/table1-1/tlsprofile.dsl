@@ -15,6 +15,7 @@ TLSProfiles:
     SupportedVersions: [TLS13]
     SupportedGroups: [secp256r1]
     KeyShares: [secp256r1]
+    SignatureAlgorithms: [rsa_pss_rsae_sha256, rsa_pkcs1_sha256]
   target:
     CACertificatePath: "/certs/ca-cert.pem"
     CertificatePath: "/certs/client-rsa-cert.pem"

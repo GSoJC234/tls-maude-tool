@@ -22,6 +22,7 @@ TLSProfiles:
     LibraryName: "TLSE"
     LibraryVersion: "commit-1af154"
     LibraryPath: "/opt/tlse/build/examples/tlshelloworld"
+    DockerImage: "tls-library-docker/papers-protocol-guard-table10-64-72:latest"
     CACertificatePath: "/certs/ca-cert.pem"
     CertificatePath: "/certs/server-ecc-cert.pem"
     PrivateKeyPath: "/certs/server-ecc-key.pem"

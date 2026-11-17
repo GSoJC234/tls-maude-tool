@@ -1,6 +1,7 @@
 TLSProfiles:
   tester:
     TestRole: Tester
+    newSessionTicketCount: 1
     TLSRole: Client
     CACertificatePath: "/certs/ca-cert.pem"
     CertificatePath: "/certs/client-ecc-cert.pem"
@@ -17,15 +18,15 @@ TLSProfiles:
     KeyShares: [secp256r1]
     SignatureAlgorithms: [ecdsa_secp256r1_sha256]
     PSKKeyExchangeModes: [psk_dhe_ke]
-    NewSessionTicketWait: true
-    Reconnect: true
+    SessionTicket: true
     EarlyDataReq: true
-    // EarlyDataStartHandshake scopes EarlyDataReq and this payload to CH2 only.
     EarlyDataPayload: bytes(0x49443632)
-    EarlyDataStartHandshake: 2
+    earlyDataHandshake: 2
   target:
     TestRole: Target
+    newSessionTicketCount: 1
     TLSRole: Server
+    resume: true
     LibraryName: "wolfSSL"
     LibraryVersion: "commit-7fb750"
     LibraryPath: "/opt/wolfssl-src/examples/server/server"
@@ -43,7 +44,6 @@ TLSProfiles:
     SupportedGroups: [secp256r1]
     SignatureAlgorithms: [ecdsa_secp256r1_sha256, rsa_pkcs1_sha256]
     PSKKeyExchangeModes: [psk_dhe_ke]
-    NewSessionTicketReq: true
+    SessionTicket: true
     CertificateRequest: false
     EarlyData: true
-    EarlyDataWait: true

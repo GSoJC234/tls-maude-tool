@@ -14,7 +14,7 @@ TLSProfiles:
     Version: TLS12
     CipherSuites: [TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256]
     Compressions: [null]
-    SupportedGroups: [secp192r1]
+    SupportedGroups: [secp256r1]
     SignatureAlgorithms: [ecdsa_secp256r1_sha256]
   target:
     TestRole: Target

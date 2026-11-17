@@ -34,7 +34,6 @@ TLSProfiles:
       TLS_ECDHE_ECDSA_WITH_AES_256_CCM_8, TLS_RSA_WITH_AES_128_CBC_SHA
     ]
     Compressions: [null]
-    SupportedGroups: [byte("7b7c")]
     SignatureAlgorithms: [
       dsa_sha1, dsa_sha224, dsa_sha256, dsa_sha384,
       dsa_sha512, rsa_md5, rsa_sha1, rsa_sha224,
@@ -50,6 +49,7 @@ TLSProfiles:
     LibraryName: "MatrixSSL"
     LibraryVersion: "4.3.0"
     LibraryPath: "/opt/matrixssl/apps/ssl/server"
+    DockerImage: "tls-library-docker/papers-tls-anvil-case1:latest"
     CACertificatePath: "/certs/ca-cert.pem"
     CertificatePath: "/certs/server-rsa-cert.pem"
     PrivateKeyPath: "/certs/server-rsa-key.pem"

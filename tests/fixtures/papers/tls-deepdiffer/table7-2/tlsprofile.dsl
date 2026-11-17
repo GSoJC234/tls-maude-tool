@@ -1,6 +1,7 @@
 TLSProfiles:
   tester:
     TestRole: Tester
+    applicationDataCount: 1
     TLSRole: Client
     CACertificatePath: "/certs/ca-cert.pem"
     CertificatePath: "/certs/client-rsa-cert.pem"
@@ -17,6 +18,7 @@ TLSProfiles:
     ClientApplicationData: byte("b6be89f8a9e5c660455d8af8add6c79068223c4bf4d1ea56e55022d7b0266579")
   target:
     TestRole: Target
+    applicationDataCount: 1
     TLSRole: Server
     LibraryName: "tlslite-ng"
     LibraryVersion: "0.7.6"

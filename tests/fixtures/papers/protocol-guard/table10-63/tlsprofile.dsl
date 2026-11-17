@@ -15,6 +15,7 @@ TLSProfiles:
     SupportedVersions: [TLS13]
     SupportedGroups: [secp256r1]
     KeyShares: [secp256r1]
+    CKS: true
     SignatureAlgorithms: [ecdsa_secp256r1_sha256]
   target:
     TestRole: Target

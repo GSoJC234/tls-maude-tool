@@ -20,6 +20,7 @@ TLSProfiles:
     LibraryName: "openSSL"
     LibraryVersion: "1.0.1a"
     LibraryPath: "/opt/openssl/bin/openssl"
+    DockerImage: "tls-library-docker/papers-tls-deepdiffer-table7-1-6-14:latest"
     CACertificatePath: "/certs/ca-cert.pem"
     CertificatePath: "/certs/server-rsa-cert.pem"
     PrivateKeyPath: "/certs/server-rsa-key.pem"
@@ -31,3 +32,4 @@ TLSProfiles:
     CipherSuites: [TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256]
     Compressions: [null]
     SignatureAlgorithms: [rsa_pkcs1_sha256]
+    SupportedGroups: [secp256r1]

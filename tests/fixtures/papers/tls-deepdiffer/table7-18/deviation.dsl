@@ -3,4 +3,4 @@ BehaviorDeviationSpecification:
   // Original BehaviorId: rejectOversizedSignatureAlgorithms
   - BehaviorId: deviation1
     Conditions: ruleLabel = processClientHello and node = server
-    Modifications: setF(serverState, maude("V2S-ERROR"))
+    Modifications: setF(serverState, maude("VS-ERROR"))

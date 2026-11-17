@@ -19,6 +19,7 @@ TLSProfiles:
     LibraryName: "openSSL"
     LibraryVersion: "1.0.1g"
     LibraryPath: "/opt/openssl/bin/openssl"
+    DockerImage: "tls-library-docker/papers-tls-deepdiffer-table6-2:latest"
     CACertificatePath: "/certs/ca-cert.pem"
     CertificatePath: "/certs/server-rsa-cert.pem"
     PrivateKeyPath: "/certs/server-rsa-key.pem"

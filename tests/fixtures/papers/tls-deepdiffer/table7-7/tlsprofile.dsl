@@ -14,8 +14,6 @@ TLSProfiles:
     Compressions: [null]
     SupportedGroups: [secp256r1]
     SignatureAlgorithms: [rsa_pkcs1_sha256]
-    ClientHelloSessionId: sessionId(31)
-    ClientHelloSessionIdLength: 31
   target:
     TestRole: Target
     TLSRole: Server

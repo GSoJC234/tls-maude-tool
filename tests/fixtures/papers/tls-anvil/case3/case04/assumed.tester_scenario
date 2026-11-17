@@ -48,7 +48,7 @@ v[23] := recv(N1 . CI);
 updateContext(N1 . CI, v[23], false);
 v[24] := recv(N1 . CI);
 updateContext(N1 . CI, v[24], false);
-v[25] := buildChangeCipherSpec(N1 . CI);
+v[25] := buildApplicationData(N1 . CI, bytes(0x01));
 v[26] := buildRecord(N1 . CI, c[change-cipher-spec], c[TLS-12], c[valid], v[25]);
 v[27] := encrypt(N1 . CI, v[26]);
 send(N1 . CI, v[27]);

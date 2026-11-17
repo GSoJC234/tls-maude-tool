@@ -24,6 +24,7 @@ TLSProfiles:
     LibraryName: "wolfSSL"
     LibraryVersion: "4.5.0"
     LibraryPath: "/opt/wolfssl-src/examples/client/client"
+    DockerImage: "tls-library-docker/papers-tls-anvil-case2:latest"
     CACertificatePath: "/certs/ca-cert.pem"
     CertificatePath: "/certs/client-rsa-cert.pem"
     PrivateKeyPath: "/certs/client-rsa-key.pem"
