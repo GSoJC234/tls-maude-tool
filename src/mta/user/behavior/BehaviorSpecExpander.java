@@ -31,51 +31,55 @@ public class BehaviorSpecExpander {
     }
 
     public List<BehaviorSpec> expand(BehaviorSpec behaviorSpec, ValueDomainsSpec valueDomains) {
-        validateDeclaredParameters(behaviorSpec);
-
-        if (behaviorSpec.getParameters().isEmpty()) {
-            return List.of(behaviorSpec);
-        }
-        if (!behaviorSpec.getParameterInstances().isEmpty()) {
-            return expandLegacyParameterInstances(behaviorSpec);
-        }
-        if (valueDomains != null && !valueDomains.instancesFor(behaviorSpec.getBehaviorId()).isEmpty()) {
-            return expandValueDomainInstances(behaviorSpec, valueDomains);
-        }
-        if (valueDomains != null && hasTypedParameters(behaviorSpec)) {
-            return expandTypedDomains(behaviorSpec, valueDomains);
-        }
-        if (behaviorSpec.getParameterInstances().isEmpty()) {
-            throw new IllegalArgumentException("Parameterized behavior has no ParameterInstances: "
-                    + behaviorSpec.getBehaviorId());
-        }
-        return List.of(behaviorSpec);
-    }
-
-    private List<BehaviorSpec> expandLegacyParameterInstances(BehaviorSpec behaviorSpec) {
         List<BehaviorSpec> expanded = new ArrayList<BehaviorSpec>();
-        for (BehaviorParameterInstance instance : behaviorSpec.getParameterInstances()) {
-            validateInstanceBindings(behaviorSpec, instance);
-            for (Map<String, UserTerm> binding : expandOneOfBindings(instance.getBindings())) {
-                expanded.add(substitute(behaviorSpec, binding));
-            }
+        for (Map<String, UserTerm> binding : concreteBindings(behaviorSpec, valueDomains)) {
+            expanded.add(binding.isEmpty() ? behaviorSpec : substitute(behaviorSpec, binding));
         }
         return expanded;
     }
 
-    private List<BehaviorSpec> expandValueDomainInstances(BehaviorSpec behaviorSpec,
-                                                          ValueDomainsSpec valueDomains) {
-        List<BehaviorSpec> expanded = new ArrayList<BehaviorSpec>();
+    /** Enumerate one concrete binding at a time, preserving DSL declaration order. */
+    public List<Map<String, UserTerm>> concreteBindings(BehaviorSpec behaviorSpec,
+                                                         ValueDomainsSpec valueDomains) {
+        validateDeclaredParameters(behaviorSpec);
+        if (behaviorSpec.getParameters().isEmpty()) {
+            return List.of(Map.of());
+        }
+        if (!behaviorSpec.getParameterInstances().isEmpty()) {
+            return legacyBindings(behaviorSpec);
+        }
+        if (valueDomains != null && !valueDomains.instancesFor(behaviorSpec.getBehaviorId()).isEmpty()) {
+            return valueDomainBindings(behaviorSpec, valueDomains);
+        }
+        if (valueDomains != null && hasTypedParameters(behaviorSpec)) {
+            return typedBindings(behaviorSpec, valueDomains);
+        }
+        throw new IllegalArgumentException("Parameterized behavior has no ParameterInstances: "
+                + behaviorSpec.getBehaviorId());
+    }
+
+    private List<Map<String, UserTerm>> legacyBindings(BehaviorSpec behaviorSpec) {
+        List<Map<String, UserTerm>> expanded = new ArrayList<Map<String, UserTerm>>();
+        for (BehaviorParameterInstance instance : behaviorSpec.getParameterInstances()) {
+            validateInstanceBindings(behaviorSpec, instance);
+            expanded.addAll(expandOneOfBindings(instance.getBindings()));
+        }
+        return expanded;
+    }
+
+    private List<Map<String, UserTerm>> valueDomainBindings(BehaviorSpec behaviorSpec,
+                                                             ValueDomainsSpec valueDomains) {
+        List<Map<String, UserTerm>> expanded = new ArrayList<Map<String, UserTerm>>();
         Set<String> declared = new LinkedHashSet<String>(behaviorSpec.getParameters());
         for (Map<String, UserTerm> binding : valueDomains.instancesFor(behaviorSpec.getBehaviorId())) {
             validateBindings(behaviorSpec, declared, binding.keySet(), "ValueDomains Instances");
-            expanded.add(substitute(behaviorSpec, binding));
+            expanded.addAll(expandOneOfBindings(binding));
         }
         return expanded;
     }
 
-    private List<BehaviorSpec> expandTypedDomains(BehaviorSpec behaviorSpec,
-                                                  ValueDomainsSpec valueDomains) {
+    private List<Map<String, UserTerm>> typedBindings(BehaviorSpec behaviorSpec,
+                                                       ValueDomainsSpec valueDomains) {
         List<Map<String, UserTerm>> bindings = new ArrayList<Map<String, UserTerm>>();
         bindings.add(new LinkedHashMap<String, UserTerm>());
         for (BehaviorParameter parameter : behaviorSpec.getParameterDeclarations()) {
@@ -102,11 +106,7 @@ public class BehaviorSpecExpander {
             bindings = next;
         }
 
-        List<BehaviorSpec> expanded = new ArrayList<BehaviorSpec>();
-        for (Map<String, UserTerm> binding : bindings) {
-            expanded.add(substitute(behaviorSpec, binding));
-        }
-        return expanded;
+        return bindings;
     }
 
     private boolean hasTypedParameters(BehaviorSpec behaviorSpec) {
@@ -190,7 +190,11 @@ public class BehaviorSpecExpander {
                     + ": "
                     + domainName);
         }
-        return values;
+        List<UserTerm> concrete = new ArrayList<UserTerm>();
+        for (UserTerm value : values) {
+            concrete.addAll(expandOneOf(value));
+        }
+        return concrete;
     }
 
     private String resolveDomainName(String behaviorId,
@@ -259,9 +263,58 @@ public class BehaviorSpecExpander {
             if (call.arguments().isEmpty()) {
                 throw new IllegalArgumentException("oneOf requires at least one value");
             }
-            return call.arguments();
+            List<UserTerm> values = new ArrayList<UserTerm>();
+            for (UserTerm argument : call.arguments()) {
+                values.addAll(expandOneOf(argument));
+            }
+            return values;
+        }
+        if (value instanceof UserTerm.Call call) {
+            List<UserTerm> values = new ArrayList<UserTerm>();
+            for (List<UserTerm> arguments : expandTermArguments(call.arguments())) {
+                values.add(new UserTerm.Call(call.name(), arguments));
+            }
+            return values;
+        }
+        if (value instanceof UserTerm.ListTerm list) {
+            List<UserTerm> values = new ArrayList<UserTerm>();
+            for (List<UserTerm> arguments : expandTermArguments(list.values())) {
+                values.add(new UserTerm.ListTerm(arguments));
+            }
+            return values;
+        }
+        if (value instanceof UserTerm.BraceTerm brace) {
+            List<UserTerm> values = new ArrayList<UserTerm>();
+            for (List<UserTerm> arguments : expandTermArguments(brace.values())) {
+                values.add(new UserTerm.BraceTerm(arguments));
+            }
+            return values;
+        }
+        if (value instanceof UserTerm.Dotted dotted) {
+            List<UserTerm> values = new ArrayList<UserTerm>();
+            for (List<UserTerm> arguments : expandTermArguments(dotted.parts())) {
+                values.add(new UserTerm.Dotted(arguments));
+            }
+            return values;
         }
         return List.of(value);
+    }
+
+    private List<List<UserTerm>> expandTermArguments(List<UserTerm> terms) {
+        List<List<UserTerm>> combinations = new ArrayList<List<UserTerm>>();
+        combinations.add(List.of());
+        for (UserTerm term : terms) {
+            List<List<UserTerm>> next = new ArrayList<List<UserTerm>>();
+            for (List<UserTerm> current : combinations) {
+                for (UserTerm choice : expandOneOf(term)) {
+                    List<UserTerm> copy = new ArrayList<UserTerm>(current);
+                    copy.add(choice);
+                    next.add(copy);
+                }
+            }
+            combinations = next;
+        }
+        return combinations;
     }
 
     private BehaviorSpec substitute(BehaviorSpec template, Map<String, UserTerm> bindings) {

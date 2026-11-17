@@ -62,6 +62,11 @@ public class GeneratedScenarioResultExtractor {
     }
 
     public List<String> extractTesterScenarios(String maudeOutput) {
+        return new ArrayList<String>(new LinkedHashSet<String>(extractRawTesterScenarios(maudeOutput)));
+    }
+
+    /** Keep duplicate raw Maude results for invocation-level accounting. */
+    public List<String> extractRawTesterScenarios(String maudeOutput) {
         ResultBlock result = readResultBlock(maudeOutput);
         if (!result.isScenarioResult()) {
             throw new IllegalArgumentException("Expected scenario list result, found " + result.sort);
@@ -79,13 +84,13 @@ public class GeneratedScenarioResultExtractor {
             validateGeneratedScenarioTerm(result.term);
             rawScenarios = splitScenarioList(stripOuterList(result.term));
         }
-        Set<String> normalizedScenarios = new LinkedHashSet<String>();
+        List<String> normalizedScenarios = new ArrayList<String>();
         for (String rawScenario : rawScenarios) {
             String scenario = normalizeScenario(rawScenario);
             validateRunnableScenario(scenario);
             normalizedScenarios.add(scenario);
         }
-        return new ArrayList<String>(normalizedScenarios);
+        return normalizedScenarios;
     }
 
     private ResultBlock readResultBlock(String output) {

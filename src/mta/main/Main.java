@@ -1,5 +1,6 @@
 package mta.main;
 
+import mta.batch.BatchScenarioGenerator;
 import mta.maude.MaudeRunner;
 import mta.maude.MaudeRunManifest;
 import mta.maude.module.GeneratedTestModuleRenderer;
@@ -26,6 +27,7 @@ public class Main {
     public static void main(String[] args) {
         if (args.length == 0 || args[0].trim().isEmpty()) {
             System.err.println("Usage: --generate [options] | --generate-user [options]"
+                    + " | --generate-batch [options]"
                     + " | --derive-exploitability [options] | --run [options] | --visual [options]");
             System.exit(1);
         }
@@ -34,6 +36,7 @@ public class Main {
         switch (mode) {
             case "--generate" ->  generateScenario(args);
             case "--generate-user" -> generateUserScenario(args);
+            case "--generate-batch" -> generateBatchScenario(args);
             case "--derive-exploitability" -> deriveExploitability(args);
             case "--run" ->  runScenario(args);
             case "--visual" -> runVisualizer(args);
@@ -213,6 +216,51 @@ public class Main {
         System.out.println("   Generated tester scenario files : " + testerScenarioPaths.size());
         for (Path testerScenarioPath : testerScenarioPaths) {
             System.out.println("     " + testerScenarioPath);
+        }
+    }
+
+    private static void generateBatchScenario(String[] args) {
+        if (args.length < 5) {
+            throw new IllegalArgumentException("Usage: --generate-batch [tlsprofile.dsl] "
+                    + "[deviation.dsl|--no-deviation] [scenario.dsl] [output directory] "
+                    + "[--value-domain valuedomain.dsl] [--maude executable] [--max-results count] "
+                    + "[--eligibility-result TLS-Library-check.json]");
+        }
+        Path profile = Path.of(args[1]);
+        Path deviation = "--no-deviation".equals(args[2]) ? null : Path.of(args[2]);
+        Path scenario = Path.of(args[3]);
+        Path output = Path.of(args[4]);
+        Path valueDomain = null;
+        Path eligibilityResult = null;
+        String maude = DEFAULT_MAUDE_EXECUTABLE;
+        int maxResults = 3;
+        for (int index = 5; index < args.length; index += 2) {
+            if (index + 1 >= args.length) {
+                throw new IllegalArgumentException(args[index] + " requires a value");
+            }
+            switch (args[index]) {
+                case "--value-domain", "--value-domains" -> valueDomain = Path.of(args[index + 1]);
+                case "--eligibility-result" -> eligibilityResult = Path.of(args[index + 1]);
+                case "--maude" -> maude = args[index + 1];
+                case "--max-results" -> {
+                    try {
+                        maxResults = Integer.parseInt(args[index + 1]);
+                    } catch (NumberFormatException e) {
+                        throw new IllegalArgumentException("--max-results requires a positive integer", e);
+                    }
+                }
+                default -> throw new IllegalArgumentException("Unknown --generate-batch option: " + args[index]);
+            }
+        }
+        BatchScenarioGenerator.Result result = new BatchScenarioGenerator().generate(
+                profile, deviation, scenario, valueDomain, output, maude, maxResults, eligibilityResult);
+        System.out.println("Batch manifest: " + result.manifestPath());
+        System.out.println("Bindings: " + result.bindingCount()
+                + ", raw results: " + result.rawResultCount()
+                + ", unique Scen within calls: " + result.uniqueScenCount()
+                + ", unique Java tests: " + result.uniqueJavaTestCount());
+        if (result.errorCount() != 0) {
+            throw new IllegalStateException(result.errorCount() + " binding(s) failed; inspect batch manifest");
         }
     }
 

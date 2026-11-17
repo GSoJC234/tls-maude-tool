@@ -5,6 +5,10 @@ COMMAND="${1:-generate}"
 shift || true
 
 case "$COMMAND" in
+  generate-batch|--generate-batch)
+    exec java -cp "$MTA_CLASSPATH" mta.main.Main --generate-batch "$@"
+    ;;
+
   generate-user|--generate-user)
     exec java -cp "$MTA_CLASSPATH" mta.main.Main --generate-user "$@"
     ;;
@@ -99,6 +103,7 @@ case "$COMMAND" in
 
   *)
     echo "Usage:" >&2
+    echo "  run-test.sh generate-batch|--generate-batch [tlsprofile.dsl] [deviation.dsl|--no-deviation] [scenario.dsl] [output-dir] [--value-domain valuedomain.dsl] [--eligibility-result TLS-Library-check.json] [--maude executable] [--max-results count]" >&2
     echo "  run-test.sh generate-user|--generate-user [tlsprofile.dsl] [deviation.dsl|--no-deviation] [scenario.dsl] [output-dir?] [maude-executable?] [--value-domain valuedomains.dsl] [--max-results positive-integer]" >&2
     echo "  run-test.sh generate|--generate [tls-version] [requirement-index] [module-path] [output-dir]" >&2
     echo "  run-test.sh run|--run [scenario-path] [mode] [ip] [port] [ca-cert-path] [cert-path] [key-path] [tls-attacker-config-path] [output-path] [--profile tlsprofile.dsl] [--byte-profile tlsprofile.dsl] [--byte-deviation deviation.dsl] [--byte-value-domain valuedomains.dsl]" >&2
