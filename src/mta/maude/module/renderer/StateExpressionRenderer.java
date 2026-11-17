@@ -2,6 +2,7 @@ package mta.maude.module.renderer;
 
 import mta.user.common.StateExpression;
 import mta.user.common.UserTerm;
+import mta.user.profile.TLSRole;
 
 import java.util.Locale;
 
@@ -9,14 +10,27 @@ public class StateExpressionRenderer {
 
     private final MaudeUserTermRenderer termRenderer;
     private final BehaviorValueToMaudeConverter behaviorValueToMaudeConverter;
+    private final TLSRole testerRole;
+    private final TLSRole targetRole;
 
     public StateExpressionRenderer() {
         this(new MaudeUserTermRenderer());
     }
 
     public StateExpressionRenderer(MaudeUserTermRenderer termRenderer) {
+        this(termRenderer, null, null);
+    }
+
+    public StateExpressionRenderer(TLSRole testerRole, TLSRole targetRole) {
+        this(new MaudeUserTermRenderer(), testerRole, targetRole);
+    }
+
+    private StateExpressionRenderer(MaudeUserTermRenderer termRenderer,
+                                    TLSRole testerRole, TLSRole targetRole) {
         this.termRenderer = termRenderer;
         this.behaviorValueToMaudeConverter = new BehaviorValueToMaudeConverter(termRenderer);
+        this.testerRole = testerRole;
+        this.targetRole = targetRole;
     }
 
     public String render(StateExpression expression) {
@@ -52,12 +66,21 @@ public class StateExpressionRenderer {
     private Endpoint endpoint(UserTerm object) {
         if (object instanceof UserTerm.Atom atom) {
             return switch (atom.text()) {
-                case "client", "tester" -> new Endpoint("client", "N1 . CI", "C");
-                case "server", "target" -> new Endpoint("server", "N2 . SI", "S");
+                case "client" -> new Endpoint("client", "N1 . CI", "C");
+                case "server" -> new Endpoint("server", "N2 . SI", "S");
+                case "tester" -> roleEndpoint("tester", testerRole, "C");
+                case "target" -> roleEndpoint("target", targetRole, "S");
                 default -> new Endpoint(atom.text(), atom.text(), "");
             };
         }
         return new Endpoint(object.source(), termRenderer.renderTerm(object), "");
+    }
+
+    private Endpoint roleEndpoint(String source, TLSRole role, String legacyDefault) {
+        String actual = role == null ? legacyDefault : role == TLSRole.Client ? "C" : "S";
+        return "C".equals(actual)
+                ? new Endpoint(source, "N1 . CI", actual)
+                : new Endpoint(source, "N2 . SI", actual);
     }
 
     private String normalizeAttribute(Endpoint endpoint, String attribute) {

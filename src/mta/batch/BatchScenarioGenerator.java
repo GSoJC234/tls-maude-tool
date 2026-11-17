@@ -19,6 +19,9 @@ import mta.user.exploitability.BehaviorDslRenderer;
 import mta.user.profile.TLSProfile;
 import mta.user.profile.TLSProfileLoader;
 import mta.user.profile.TLSProfiles;
+import mta.user.profile.TLSRole;
+import mta.user.scenario.ScenarioSpec;
+import mta.user.scenario.ScenarioSpecLoader;
 import mta.user.valuedomain.ValueDomainsLoader;
 import mta.user.valuedomain.ValueDomainsSpec;
 
@@ -29,6 +32,7 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -57,9 +61,63 @@ public final class BatchScenarioGenerator {
     public Result generate(Path profilePath, Path deviationPath, Path scenarioPath,
                            Path valueDomainPath, Path outputDirectory, String maudeExecutable,
                            int maxResults, Path eligibilityResultPath) {
+        return generate(profilePath, deviationPath, scenarioPath, valueDomainPath,
+                outputDirectory, maudeExecutable, maxResults, eligibilityResultPath, false);
+    }
+
+    public Result generate(Path profilePath, Path deviationPath, Path scenarioPath,
+                           Path valueDomainPath, Path outputDirectory, String maudeExecutable,
+                           int maxResults, Path eligibilityResultPath, boolean oneDeviation) {
+        return generate(profilePath, deviationPath, scenarioPath, valueDomainPath, outputDirectory,
+                maudeExecutable, maxResults, eligibilityResultPath, oneDeviation, 120);
+    }
+
+    public Result generate(Path profilePath, Path deviationPath, Path scenarioPath,
+                           Path valueDomainPath, Path outputDirectory, String maudeExecutable,
+                           int maxResults, Path eligibilityResultPath, boolean oneDeviation,
+                           int maudeTimeoutSeconds) {
+        return generate(profilePath, deviationPath, scenarioPath, valueDomainPath,
+                outputDirectory, maudeExecutable, maxResults, eligibilityResultPath,
+                oneDeviation, maudeTimeoutSeconds, null);
+    }
+
+    public Result generate(Path profilePath, Path deviationPath, Path scenarioPath,
+                           Path valueDomainPath, Path outputDirectory, String maudeExecutable,
+                           int maxResults, Path eligibilityResultPath, boolean oneDeviation,
+                           int maudeTimeoutSeconds, Integer maxNormalStepsPerStar) {
+        return generate(profilePath, deviationPath, scenarioPath, valueDomainPath,
+                outputDirectory, maudeExecutable, maxResults, eligibilityResultPath,
+                oneDeviation, maudeTimeoutSeconds, maxNormalStepsPerStar, Map.of());
+    }
+
+    public Result generate(Path profilePath, Path deviationPath, Path scenarioPath,
+                           Path valueDomainPath, Path outputDirectory, String maudeExecutable,
+                           int maxResults, Path eligibilityResultPath, boolean oneDeviation,
+                           int maudeTimeoutSeconds, Integer maxNormalStepsPerStar,
+                           Map<String, Integer> patternStepBounds) {
         if (maxResults <= 0) {
             throw new IllegalArgumentException("--max-results requires a positive integer");
         }
+        if (maudeTimeoutSeconds <= 0) {
+            throw new IllegalArgumentException("--maude-timeout-seconds requires a positive integer");
+        }
+        if (maxNormalStepsPerStar != null && maxNormalStepsPerStar < 0) {
+            throw new IllegalArgumentException("--max-normal-steps-per-star requires a nonnegative integer");
+        }
+        if (patternStepBounds == null) {
+            throw new IllegalArgumentException("Pattern step bounds must not be null");
+        }
+        if (!patternStepBounds.isEmpty() && (!oneDeviation || maxNormalStepsPerStar == null)) {
+            throw new IllegalArgumentException("--pattern-step-bound requires --one-deviation true "
+                    + "and --max-normal-steps-per-star");
+        }
+        for (Map.Entry<String, Integer> override : patternStepBounds.entrySet()) {
+            if (!InitialPatternTemplate.emptyCoverage().containsKey(override.getKey())
+                    || override.getValue() == null || override.getValue() <= 0) {
+                throw new IllegalArgumentException("Invalid pattern step bound: " + override);
+            }
+        }
+        patternStepBounds = Collections.unmodifiableMap(new LinkedHashMap<>(patternStepBounds));
         TLSProfiles profiles = new TLSProfileLoader().loadTLSProfiles(profilePath);
         TLSProfile tester = profiles.getTester();
         TLSProfile target = profiles.getTarget();
@@ -71,10 +129,29 @@ public final class BatchScenarioGenerator {
                 : new BehaviorSpecLoader().loadBehaviorDeviationSpecification(deviationPath);
         ValueDomainsSpec valueDomains = valueDomainPath == null
                 ? null : new ValueDomainsLoader().load(valueDomainPath);
+        if (oneDeviation) {
+            if (deviationPath == null || valueDomains == null) {
+                throw new IllegalArgumentException(
+                        "--one-deviation true requires the fixed deviation.dsl and valuedomain.dsl");
+            }
+            ScenarioSpec initialScenario = new ScenarioSpecLoader().loadScenarioSpec(scenarioPath);
+            InitialPatternTemplate.validate(template, initialScenario);
+        }
         String profileHash = hash(read(profilePath));
         ProfileEligibility eligibility = readEligibility(eligibilityResultPath, profileHash);
         List<Binding> bindings = "unsupported".equals(eligibility.status())
-                ? List.of() : enumerate(template, valueDomains);
+                ? List.of() : oneDeviation
+                        ? enumerateOneDeviation(template, valueDomains, tester.getTlsRole())
+                        : enumerate(template, valueDomains);
+        Map<String, Integer> patternBindings = oneDeviation
+                ? InitialPatternTemplate.emptyCoverage() : new LinkedHashMap<>();
+        if (oneDeviation) {
+            for (Binding binding : bindings) {
+                String behaviorId = binding.behavior().getBehaviorSpecs().get(0).getBehaviorId();
+                String pattern = InitialPatternTemplate.patternFor(behaviorId);
+                patternBindings.merge(pattern, 1, Integer::sum);
+            }
+        }
         String deviationHash = deviationPath == null ? null : hash(read(deviationPath));
         String scenarioHash = hash(read(scenarioPath));
         String valueDomainHash = valueDomainPath == null ? null : hash(read(valueDomainPath));
@@ -86,6 +163,31 @@ public final class BatchScenarioGenerator {
         int rawResults = 0;
         int uniqueScenarios = 0;
         int errors = 0;
+        int timedOut = 0;
+        Map<String, Object> manifest = new LinkedHashMap<>();
+        manifest.put("schema_version", 1);
+        manifest.put("generation_mode", oneDeviation ? "one_deviation" : "cartesian");
+        if (oneDeviation) {
+            manifest.put("pattern_bindings", patternBindings);
+        }
+        manifest.put("target", Map.of("library", targetName, "version", targetVersion,
+                "role", target.getTlsRole() == null ? "" : target.getTlsRole().name()));
+        manifest.put("profile_eligibility", eligibility.status());
+        manifest.put("profile_eligibility_reason", eligibility.reason());
+        manifest.put("excluded_profile_count", "unsupported".equals(eligibility.status()) ? 1 : 0);
+        manifest.put("inputs", Map.of("tlsprofile", profileHash, "scenario", scenarioHash));
+        manifest.put("deviation_sha256", deviationHash);
+        manifest.put("valuedomain_sha256", valueDomainHash);
+        manifest.put("max_results_per_maude_call", maxResults);
+        manifest.put("maude_timeout_seconds_per_call", maudeTimeoutSeconds);
+        manifest.put("search_scope", maxNormalStepsPerStar == null ? "unbounded" : "bounded");
+        manifest.put("max_normal_steps_per_star", maxNormalStepsPerStar);
+        manifest.put("pattern_step_bounds", patternStepBounds);
+        manifest.put("binding_count", bindings.size());
+        manifest.put("invocations", invocations);
+        Path manifestPath = outputDirectory.resolve("batch-manifest.json");
+        updateProgress(manifest, manifestPath, rawResults, uniqueScenarios,
+                firstTestByFingerprint.size(), errors, timedOut);
         for (int index = 0; index < bindings.size(); index++) {
             Binding binding = bindings.get(index);
             String invocationId = String.format("invocation-%06d", index);
@@ -93,6 +195,16 @@ public final class BatchScenarioGenerator {
             Map<String, Object> invocation = new LinkedHashMap<>();
             invocation.put("id", invocationId);
             invocation.put("binding", binding.sources());
+            String pattern = null;
+            if (oneDeviation) {
+                String behaviorId = binding.behavior().getBehaviorSpecs().get(0).getBehaviorId();
+                pattern = InitialPatternTemplate.patternFor(behaviorId);
+                invocation.put("pattern", pattern);
+                invocation.put("behavior_id", behaviorId);
+            }
+            Integer effectiveBound = pattern == null
+                    ? maxNormalStepsPerStar : patternStepBounds.getOrDefault(pattern, maxNormalStepsPerStar);
+            invocation.put("max_normal_steps_per_star", effectiveBound);
             invocation.put("directory", invocationDirectory.toString());
             invocations.add(invocation);
             try {
@@ -107,6 +219,7 @@ public final class BatchScenarioGenerator {
                         scenarioPath, null);
                 MaudeRunManifest maudeManifest = spec.toRunManifest();
                 maudeManifest.setMaxResults(maxResults);
+                maudeManifest.setMaxNormalStepsPerStar(effectiveBound);
                 Path module = invocationDirectory.resolve("generated-scenario.maude");
                 Path reduction = invocationDirectory.resolve("reduction-command.maude");
                 Path log = invocationDirectory.resolve("maude.log");
@@ -115,14 +228,17 @@ public final class BatchScenarioGenerator {
                 invocation.put("module", module.toString());
                 invocation.put("reduction", reduction.toString());
                 invocation.put("log", log.toString());
-                new MaudeRunner(maudeExecutable).execute(module, spec.getModuleName(), maudeManifest, log);
+                new MaudeRunner(maudeExecutable).execute(module, spec.getModuleName(),
+                        maudeManifest, log, maudeTimeoutSeconds);
                 List<String> raw = extractor.extractRawTesterScenarios(read(log));
                 List<String> distinct = new ArrayList<>(new LinkedHashSet<>(raw));
                 rawResults += raw.size();
                 uniqueScenarios += distinct.size();
                 invocation.put("raw_result_count", raw.size());
                 invocation.put("unique_scen_count", distinct.size());
-                invocation.put("status", distinct.isEmpty() ? "no_solution" : "generated");
+                invocation.put("status", distinct.isEmpty()
+                        ? (effectiveBound == null ? "no_solution" : "no_solution_within_bound")
+                        : (effectiveBound == null ? "generated" : "generated_within_bound"));
                 List<Map<String, Object>> tests = new ArrayList<>();
                 invocation.put("tests", tests);
                 for (int scenIndex = 0; scenIndex < distinct.size(); scenIndex++) {
@@ -144,38 +260,45 @@ public final class BatchScenarioGenerator {
                     test.put("duplicate_of", first);
                     tests.add(test);
                 }
+            } catch (MaudeRunner.MaudeTimeoutException timeout) {
+                invocation.put("status", "timeout");
+                invocation.put("error", timeout.toString());
+                timedOut++;
+                errors++;
             } catch (RuntimeException | IOException failure) {
                 invocation.put("status", "generation_error");
                 invocation.put("error", failure.toString());
                 errors++;
+            } finally {
+                updateProgress(manifest, manifestPath, rawResults, uniqueScenarios,
+                        firstTestByFingerprint.size(), errors, timedOut);
             }
-        }
-        Map<String, Object> manifest = new LinkedHashMap<>();
-        manifest.put("schema_version", 1);
-        manifest.put("target", Map.of("library", targetName, "version", targetVersion,
-                "role", target.getTlsRole() == null ? "" : target.getTlsRole().name()));
-        manifest.put("profile_eligibility", eligibility.status());
-        manifest.put("profile_eligibility_reason", eligibility.reason());
-        manifest.put("excluded_profile_count", "unsupported".equals(eligibility.status()) ? 1 : 0);
-        manifest.put("inputs", Map.of("tlsprofile", profileHash, "scenario", scenarioHash));
-        manifest.put("deviation_sha256", deviationHash);
-        manifest.put("valuedomain_sha256", valueDomainHash);
-        manifest.put("max_results_per_maude_call", maxResults);
-        manifest.put("binding_count", bindings.size());
-        manifest.put("raw_result_count", rawResults);
-        manifest.put("unique_scen_count_within_calls", uniqueScenarios);
-        manifest.put("unique_java_test_count", firstTestByFingerprint.size());
-        manifest.put("generation_error_count", errors);
-        manifest.put("invocations", invocations);
-        Path manifestPath = outputDirectory.resolve("batch-manifest.json");
-        try {
-            Files.createDirectories(outputDirectory);
-            json.writerWithDefaultPrettyPrinter().writeValue(manifestPath.toFile(), manifest);
-        } catch (IOException e) {
-            throw new IllegalStateException("Cannot write batch manifest: " + manifestPath, e);
         }
         return new Result(manifestPath, bindings.size(), rawResults, uniqueScenarios,
                 firstTestByFingerprint.size(), errors);
+    }
+
+    private void updateProgress(Map<String, Object> manifest, Path path,
+                                int rawResults, int uniqueScenarios, int uniqueJavaTests,
+                                int errors, int timedOut) {
+        manifest.put("raw_result_count", rawResults);
+        manifest.put("unique_scen_count_within_calls", uniqueScenarios);
+        manifest.put("unique_java_test_count", uniqueJavaTests);
+        manifest.put("generation_error_count", errors);
+        manifest.put("maude_timeout_count", timedOut);
+        try {
+            Files.createDirectories(path.getParent());
+            Path pending = path.resolveSibling(path.getFileName() + ".tmp");
+            json.writerWithDefaultPrettyPrinter().writeValue(pending.toFile(), manifest);
+            try {
+                Files.move(pending, path, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                        java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
+                Files.move(pending, path, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException("Cannot write batch manifest: " + path, e);
+        }
     }
 
     private List<Binding> enumerate(BehaviorDeviationSpecification template, ValueDomainsSpec domains) {
@@ -202,6 +325,29 @@ public final class BatchScenarioGenerator {
         return bindings;
     }
 
+    /** The initial cohort is a union of P1-P5 bindings, never their Cartesian product. */
+    private List<Binding> enumerateOneDeviation(BehaviorDeviationSpecification template,
+                                                ValueDomainsSpec domains,
+                                                TLSRole testerRole) {
+        List<Binding> bindings = new ArrayList<>();
+        for (BehaviorSpec behavior : template.getBehaviorSpecs()) {
+            List<Map<String, UserTerm>> choices = expander.concreteBindings(behavior, domains);
+            List<BehaviorSpec> concrete = expander.expand(behavior, domains);
+            for (int index = 0; index < choices.size(); index++) {
+                BehaviorDeviationSpecification specification = new BehaviorDeviationSpecification();
+                BehaviorSpec selected = concrete.get(index);
+                InitialPatternTemplate.specializeForTester(selected, testerRole);
+                specification.addBehaviorSpec(selected);
+                Map<String, String> values = new LinkedHashMap<>();
+                choices.get(index).forEach((name, value) -> values.put(name, value.source()));
+                Map<String, Map<String, String>> sources = new LinkedHashMap<>();
+                sources.put(behavior.getBehaviorId(), values);
+                bindings.add(new Binding(specification, sources));
+            }
+        }
+        return bindings;
+    }
+
     private String prepareJava(Path scen, Path profile, Path concreteDeviation, TLSProfile tester) {
         String mode = tester.getTlsRole().name().toLowerCase();
         int port = tester.getPort() == null ? 4433 : tester.getPort();
@@ -215,6 +361,8 @@ public final class BatchScenarioGenerator {
 
     private String fingerprint(String javaSource, String profileHash, String scen,
                                ByteReferenceRegistry references) {
+        // Different model traces can compile to the same executable test. Only the
+        // executable source, profile, and resolved byte references identify a test.
         StringBuilder identity = new StringBuilder(profileHash).append('\n').append(javaSource);
         Matcher matcher = BYTE_REFERENCE.matcher(scen);
         Set<String> seen = new LinkedHashSet<>();

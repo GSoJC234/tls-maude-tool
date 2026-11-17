@@ -48,7 +48,7 @@ public class BehaviorSpecExpander {
         if (!behaviorSpec.getParameterInstances().isEmpty()) {
             return legacyBindings(behaviorSpec);
         }
-        if (valueDomains != null && !valueDomains.instancesFor(behaviorSpec.getBehaviorId()).isEmpty()) {
+        if (valueDomains != null && valueDomains.hasInstanceDeclaration(behaviorSpec.getBehaviorId())) {
             return valueDomainBindings(behaviorSpec, valueDomains);
         }
         if (valueDomains != null && hasTypedParameters(behaviorSpec)) {

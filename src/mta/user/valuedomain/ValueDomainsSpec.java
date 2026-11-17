@@ -54,6 +54,15 @@ public class ValueDomainsSpec {
                 .add(new LinkedHashMap<String, UserTerm>(bindings));
     }
 
+    /** An explicit empty declaration disables a pattern for this profile binding set. */
+    public void declareInstances(String behaviorId) {
+        instances.computeIfAbsent(behaviorId, ignored -> new ArrayList<Map<String, UserTerm>>());
+    }
+
+    public boolean hasInstanceDeclaration(String behaviorId) {
+        return instances.containsKey(behaviorId);
+    }
+
     public List<Map<String, UserTerm>> instancesFor(String behaviorId) {
         List<Map<String, UserTerm>> values = instances.get(behaviorId);
         if (values == null) {

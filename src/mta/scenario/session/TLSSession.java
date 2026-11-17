@@ -295,6 +295,24 @@ public class TLSSession implements Protocol {
         trace.addTlsAction(action);
     }
 
+    /** Prepare the record state only for a model-selected P5 endpoint send. */
+    public void prepareEndpointInjection(String alias, Variable version, Variable suite,
+                                         int nonceCounter, boolean protectedRecord) {
+        if (version == null || version.getValue() == null || version.getValue().size() != 1
+                || !(version.getValue().get(0) instanceof ProtocolVersion protocolVersion)) {
+            throw new IllegalArgumentException("P5 requires one protocol version");
+        }
+        if (suite == null || suite.getValue() == null || suite.getValue().size() != 1
+                || !(suite.getValue().get(0) instanceof CipherSuite cipherSuite)) {
+            throw new IllegalArgumentException("P5 requires one cipher suite");
+        }
+        if (nonceCounter < 0) {
+            throw new IllegalArgumentException("P5 nonce counter must be nonnegative");
+        }
+        trace.addTlsAction(new PrepareEndpointInjectionAction(
+                alias, protocolVersion, cipherSuite, nonceCounter, protectedRecord));
+    }
+
     @Override
     public Variable encrypt(String alias, Variable message) {
         MessageVariable messageVariable = (MessageVariable) message;

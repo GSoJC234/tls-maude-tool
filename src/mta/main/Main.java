@@ -16,7 +16,9 @@ import mta.visualizer.VisualizerConnector;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public class Main {
 
@@ -224,7 +226,9 @@ public class Main {
             throw new IllegalArgumentException("Usage: --generate-batch [tlsprofile.dsl] "
                     + "[deviation.dsl|--no-deviation] [scenario.dsl] [output directory] "
                     + "[--value-domain valuedomain.dsl] [--maude executable] [--max-results count] "
-                    + "[--eligibility-result TLS-Library-check.json]");
+                    + "[--eligibility-result TLS-Library-check.json] [--one-deviation true|false] "
+                    + "[--maude-timeout-seconds count] [--max-normal-steps-per-star count] "
+                    + "[--pattern-step-bound P5=count]");
         }
         Path profile = Path.of(args[1]);
         Path deviation = "--no-deviation".equals(args[2]) ? null : Path.of(args[2]);
@@ -234,6 +238,10 @@ public class Main {
         Path eligibilityResult = null;
         String maude = DEFAULT_MAUDE_EXECUTABLE;
         int maxResults = 3;
+        boolean oneDeviation = false;
+        int maudeTimeoutSeconds = 120;
+        Integer maxNormalStepsPerStar = null;
+        Map<String, Integer> patternStepBounds = new LinkedHashMap<>();
         for (int index = 5; index < args.length; index += 2) {
             if (index + 1 >= args.length) {
                 throw new IllegalArgumentException(args[index] + " requires a value");
@@ -242,6 +250,54 @@ public class Main {
                 case "--value-domain", "--value-domains" -> valueDomain = Path.of(args[index + 1]);
                 case "--eligibility-result" -> eligibilityResult = Path.of(args[index + 1]);
                 case "--maude" -> maude = args[index + 1];
+                case "--one-deviation" -> {
+                    if (!"true".equals(args[index + 1]) && !"false".equals(args[index + 1])) {
+                        throw new IllegalArgumentException("--one-deviation requires true or false");
+                    }
+                    oneDeviation = Boolean.parseBoolean(args[index + 1]);
+                }
+                case "--maude-timeout-seconds" -> {
+                    try {
+                        maudeTimeoutSeconds = Integer.parseInt(args[index + 1]);
+                    } catch (NumberFormatException e) {
+                        throw new IllegalArgumentException(
+                                "--maude-timeout-seconds requires a positive integer", e);
+                    }
+                    if (maudeTimeoutSeconds <= 0) {
+                        throw new IllegalArgumentException(
+                                "--maude-timeout-seconds requires a positive integer");
+                    }
+                }
+                case "--max-normal-steps-per-star" -> {
+                    try {
+                        maxNormalStepsPerStar = Integer.parseInt(args[index + 1]);
+                    } catch (NumberFormatException e) {
+                        throw new IllegalArgumentException(
+                                "--max-normal-steps-per-star requires a nonnegative integer", e);
+                    }
+                    if (maxNormalStepsPerStar < 0) {
+                        throw new IllegalArgumentException(
+                                "--max-normal-steps-per-star requires a nonnegative integer");
+                    }
+                }
+                case "--pattern-step-bound" -> {
+                    String[] parts = args[index + 1].split("=", 2);
+                    if (parts.length != 2 || !parts[0].matches("P[1-5]")) {
+                        throw new IllegalArgumentException(
+                                "--pattern-step-bound requires P1=count through P5=count");
+                    }
+                    int bound;
+                    try {
+                        bound = Integer.parseInt(parts[1]);
+                    } catch (NumberFormatException e) {
+                        throw new IllegalArgumentException(
+                                "--pattern-step-bound requires a positive integer", e);
+                    }
+                    if (bound <= 0 || patternStepBounds.putIfAbsent(parts[0], bound) != null) {
+                        throw new IllegalArgumentException(
+                                "--pattern-step-bound requires a positive, unique pattern bound");
+                    }
+                }
                 case "--max-results" -> {
                     try {
                         maxResults = Integer.parseInt(args[index + 1]);
@@ -253,7 +309,9 @@ public class Main {
             }
         }
         BatchScenarioGenerator.Result result = new BatchScenarioGenerator().generate(
-                profile, deviation, scenario, valueDomain, output, maude, maxResults, eligibilityResult);
+                profile, deviation, scenario, valueDomain, output, maude, maxResults,
+                eligibilityResult, oneDeviation, maudeTimeoutSeconds, maxNormalStepsPerStar,
+                patternStepBounds);
         System.out.println("Batch manifest: " + result.manifestPath());
         System.out.println("Bindings: " + result.bindingCount()
                 + ", raw results: " + result.rawResultCount()

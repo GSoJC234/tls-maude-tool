@@ -77,7 +77,8 @@ public class GeneratedTestModuleRenderer {
                 spec.getValueDomainsSpec()
         ));
         joiner.add("");
-        joiner.add(scenarioPropertyRenderer.renderEq(spec.getScenarioPropertyName(), spec.getScenarioSpec()));
+        joiner.add(scenarioPropertyRenderer.renderEq(spec.getScenarioPropertyName(),
+                spec.getScenarioSpec(), spec.getTlsProfiles()));
         joiner.add("endsm");
         return joiner.toString();
     }

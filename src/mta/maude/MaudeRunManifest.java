@@ -13,6 +13,7 @@ public class MaudeRunManifest {
     private String scenarioProperty = "scenarioProperty";
     private Integer nat;
     private Integer maxResults;
+    private Integer maxNormalStepsPerStar;
     private String expectedResultSort = "List{Scen}";
 
     public String getRunner() {
@@ -78,6 +79,14 @@ public class MaudeRunManifest {
         this.maxResults = maxResults;
     }
 
+    /** Limit each normal-step star in an opt-in, finite scenario search. */
+    public void setMaxNormalStepsPerStar(Integer bound) {
+        if (bound != null && bound < 0) {
+            throw new IllegalArgumentException("maxNormalStepsPerStar must be nonnegative");
+        }
+        this.maxNormalStepsPerStar = bound;
+    }
+
     public String getExpectedResultSort() {
         return expectedResultSort;
     }
@@ -96,7 +105,12 @@ public class MaudeRunManifest {
         arguments.add(tlsConfiguration);
         arguments.add(behaviorSpec);
         arguments.add(scenarioProperty);
+        if (maxNormalStepsPerStar != null && maxResults == null) {
+            throw new IllegalArgumentException("Bounded search requires maxResults");
+        }
         if (maxResults != null) arguments.add(maxResults.toString());
-        return "red " + runner + "(" + arguments + ") .";
+        if (maxNormalStepsPerStar != null) arguments.add(maxNormalStepsPerStar.toString());
+        String selectedRunner = maxNormalStepsPerStar == null ? runner : "runScenarioBounded";
+        return "red " + selectedRunner + "(" + arguments + ") .";
     }
 }

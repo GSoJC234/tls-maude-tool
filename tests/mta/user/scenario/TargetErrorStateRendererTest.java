@@ -4,6 +4,7 @@ import java.util.List;
 import mta.maude.module.renderer.StateExpressionRenderer;
 import mta.user.common.StateExpression;
 import mta.user.common.UserTerm;
+import mta.user.profile.TLSRole;
 
 public final class TargetErrorStateRendererTest {
     private TargetErrorStateRendererTest() {}
@@ -12,6 +13,10 @@ public final class TargetErrorStateRendererTest {
         StateExpressionRenderer renderer = new StateExpressionRenderer();
         assertRendered(renderer, "client", "N1 . CI . @clientState = av[VC-ERROR]");
         assertRendered(renderer, "server", "N2 . SI . @serverState = av[VS-ERROR]");
+        assertRendered(new StateExpressionRenderer(TLSRole.Server, TLSRole.Client),
+                "target", "N1 . CI . @clientState = av[VC-ERROR]");
+        assertRendered(new StateExpressionRenderer(TLSRole.Client, TLSRole.Server),
+                "target", "N2 . SI . @serverState = av[VS-ERROR]");
 
         for (String version : List.of("TLS12", "TLS13")) {
             try {

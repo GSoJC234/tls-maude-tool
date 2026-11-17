@@ -1,6 +1,7 @@
 package mta.maude.module.renderer;
 
 import mta.user.common.ScenarioExpression;
+import mta.user.profile.TLSProfiles;
 import mta.user.scenario.ScenarioSpec;
 
 import java.nio.charset.StandardCharsets;
@@ -22,6 +23,15 @@ public class ScenarioPropertyRenderer {
 
     public ScenarioPropertyRenderer(StepExpressionRenderer stepExpressionRenderer) {
         this.stepExpressionRenderer = stepExpressionRenderer;
+    }
+
+    /** Resolve tester/target aliases from the profile, not from a fixed client/server role. */
+    public String renderEq(String opName, ScenarioSpec scenarioSpec, TLSProfiles profiles) {
+        return new ScenarioPropertyRenderer(new StepExpressionRenderer(
+                new ActionExpressionRenderer(),
+                new StateExpressionRenderer(
+                        profiles.getTester().getTlsRole(), profiles.getTarget().getTlsRole())))
+                .renderEq(opName, scenarioSpec);
     }
 
     public String renderEq(String opName, ScenarioSpec scenarioSpec) {

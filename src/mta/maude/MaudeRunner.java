@@ -3,6 +3,7 @@ package mta.maude;
 import java.io.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -27,6 +28,12 @@ public class MaudeRunner {
     }
 
     public void execute(Path modulePath, String moduleName, MaudeRunManifest manifest, Path outputLogPath) {
+        execute(modulePath, moduleName, manifest, outputLogPath, 0);
+    }
+
+    /** A zero timeout retains the legacy unbounded behavior. */
+    public void execute(Path modulePath, String moduleName, MaudeRunManifest manifest,
+                        Path outputLogPath, int timeoutSeconds) {
         ProcessBuilder maudePb = new ProcessBuilder(maudeExecutable, modulePath.toAbsolutePath().toString());
         maudePb.redirectOutput(outputLogPath.toFile());
         maudePb.redirectErrorStream(true);
@@ -47,7 +54,17 @@ public class MaudeRunner {
                 writer.newLine();
                 writer.flush();
             }
-            int exitCode = maudeProcess.waitFor();
+            boolean finished = timeoutSeconds == 0
+                    ? waitWithoutTimeout(maudeProcess)
+                    : maudeProcess.waitFor(timeoutSeconds, TimeUnit.SECONDS);
+            if (!finished) {
+                maudeProcess.descendants().forEach(ProcessHandle::destroyForcibly);
+                maudeProcess.destroyForcibly();
+                maudeProcess.waitFor();
+                throw new MaudeTimeoutException("Maude exceeded " + timeoutSeconds
+                        + " seconds (see " + outputLogPath + ")");
+            }
+            int exitCode = maudeProcess.exitValue();
             System.out.println("Maude exit code: " + exitCode);
 
             if (exitCode != 0) {
@@ -58,8 +75,22 @@ public class MaudeRunner {
             if (diagnostic != null) {
                 throw new RuntimeException("Maude reported " + diagnostic + " (see " + outputLogPath + ")");
             }
-        } catch (IOException | InterruptedException e) {
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
             throw new RuntimeException(e);
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private boolean waitWithoutTimeout(Process process) throws InterruptedException {
+        process.waitFor();
+        return true;
+    }
+
+    public static final class MaudeTimeoutException extends RuntimeException {
+        public MaudeTimeoutException(String message) {
+            super(message);
         }
     }
 

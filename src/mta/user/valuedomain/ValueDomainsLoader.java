@@ -92,6 +92,12 @@ public class ValueDomainsLoader {
             }
 
             if ("instances".equals(section)) {
+                if (indent == 2 && line.endsWith(": []")) {
+                    currentInstance = flushInstance(spec, currentInstanceBehavior, currentInstance);
+                    currentInstanceBehavior = "";
+                    spec.declareInstances(line.substring(0, line.length() - 4).strip());
+                    continue;
+                }
                 if (indent == 2 && line.endsWith(":")) {
                     currentInstance = flushInstance(spec, currentInstanceBehavior, currentInstance);
                     currentInstanceBehavior = line.substring(0, line.length() - 1).strip();
