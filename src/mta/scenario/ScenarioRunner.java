@@ -221,12 +221,22 @@ public class ScenarioRunner {
         System.setProperty("logFilePath", outputDir.toString());
         ctx.reconfigure();
 
+        createExecutor().execute();
+    }
+
+    /** Materialize and compile the exact runtime Java test without connecting to the target. */
+    public String prepareJavaTestCase() {
+        ScenarioExecutor executor = createExecutor();
+        executor.compileOnly();
+        return executor.javaSource();
+    }
+
+    private ScenarioExecutor createExecutor() {
         List<Node> nodeList = nodes != null ? nodes : getConfig().getNodes();
         String transformedScenario = scenarioTransform(scenario, nodeList);
-        ScenarioExecutor executor = new ScenarioExecutor(
+        return new ScenarioExecutor(
                 transformedScenario, tlsAttackerConfigPath.toString(),
                 targetExecutionMetadata, mitmRuntimeConfig, byteReferences);
-        executor.execute();
     }
 
     private Node buildNode(

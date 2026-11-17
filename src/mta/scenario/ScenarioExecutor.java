@@ -55,9 +55,9 @@ public class ScenarioExecutor {
         this.byteReferences = byteReferences;
     }
 
-    public void execute(){
-         // Java source code
-        String classTemplate = "import mta.maude.constant.*;\n" +
+    /** Build the exact Java source used by execute(), without starting a TLS session. */
+    public String javaSource() {
+        return "import mta.maude.constant.*;\n" +
                                "import mta.protocol.*;\n" +
                                "import mta.scenario.ScenarioExecutionContextHolder;\n" +
                                "import mta.scenario.session.TLSSession;\n"+
@@ -78,6 +78,31 @@ public class ScenarioExecutor {
                                "    }\n" +
                                "  }\n" +
                                "}\n";
+    }
+
+    /** Validate generated Java independently of any target TLS process or network connection. */
+    public void compileOnly() {
+        compile(javaSource());
+    }
+
+    public void execute(){
+        Class<?> compiledClass = compile(javaSource());
+
+        Method mainMethod = null;
+        try {
+            mainMethod = compiledClass.getMethod("main", String[].class);
+            ScenarioExecutionContextHolder.set(targetExecutionMetadata);
+            ScenarioExecutionContextHolder.setMitmConfig(mitmRuntimeConfig);
+            ScenarioExecutionContextHolder.setByteReferences(byteReferences);
+            mainMethod.invoke(null, (Object) new String[]{});
+        } catch (NoSuchMethodException | InvocationTargetException | IllegalAccessException e) {
+            throw new RuntimeException(e);
+        } finally {
+            ScenarioExecutionContextHolder.clear();
+        }
+    }
+
+    private Class<?> compile(String classTemplate) {
 
         LOGGER.debug("classTemplate = {}", classTemplate);
 
@@ -111,24 +136,10 @@ public class ScenarioExecutor {
         }
 
         ClassLoader classLoader = fileManager.getClassLoader(null);
-        Class<?> compiledClass = null;
         try {
-            compiledClass = classLoader.loadClass("ScenarioTest");
+            return classLoader.loadClass("ScenarioTest");
         } catch (ClassNotFoundException e) {
             throw new RuntimeException(e);
-        }
-
-        Method mainMethod = null;
-        try {
-            mainMethod = compiledClass.getMethod("main", String[].class);
-            ScenarioExecutionContextHolder.set(targetExecutionMetadata);
-            ScenarioExecutionContextHolder.setMitmConfig(mitmRuntimeConfig);
-            ScenarioExecutionContextHolder.setByteReferences(byteReferences);
-            mainMethod.invoke(null, (Object) new String[]{});
-        } catch (NoSuchMethodException | InvocationTargetException | IllegalAccessException e) {
-            throw new RuntimeException(e);
-        } finally {
-            ScenarioExecutionContextHolder.clear();
         }
     }
 
