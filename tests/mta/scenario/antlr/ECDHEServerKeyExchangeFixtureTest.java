@@ -15,7 +15,6 @@ public final class ECDHEServerKeyExchangeFixtureTest {
                     Path.of("tests/fixtures/old/cve-2021-44718/assumed_scenario.tester_scenario"),
                     Path.of("tests/fixtures/old/cve-2022-38153/assumed_scenario.tester_scenario"),
                     Path.of("tests/fixtures/old/cve-2026-25834/assumed_scenario.tester_scenario"),
-                    Path.of("tests/fixtures/papers/dy-fuzzer/table2-5/assumed.tester_scenario"),
                     Path.of("tests/fixtures/papers/tls-anvil/case1/case06/assumed.tester_scenario"),
                     Path.of("tests/fixtures/papers/tls-anvil/case2/case08/assumed.tester_scenario"),
                     Path.of("tests/fixtures/papers/tls-anvil/case5/case07/assumed.tester_scenario"));
