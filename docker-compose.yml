@@ -1,3 +1,7 @@
+# Protocol-guard TLSE targets are run with docker run while their images change;
+# this Compose file does not define a TLSE target service.
+# TODO: Rework the nested /certs mounts before running mta with Compose.
+# /certs is read-only, and the nested mountpoints are absent from ./resources/cert.
 services:
   mta:
     image: ${MTA_IMAGE:-tls-maude-tool:dev}
@@ -8,6 +12,7 @@ services:
       - ./work:/work
       - ./tests/fixtures:/fixtures:ro
       - ./resources/cert:/certs:ro
+      - ../TLS-Library/resources/cert/external-psk.key:/certs/external-psk.key:ro
       - ../TLS-Library/resources/cert/cve-2026-6412:/certs/cve-2026-6412:ro
       - ./resources/config:/app/resources/config:ro
     networks:
@@ -30,6 +35,7 @@ services:
     volumes:
       - ./work:/work
       - ./resources/cert:/certs:ro
+      - ../TLS-Library/resources/cert/external-psk.key:/certs/external-psk.key:ro
     networks:
       - tls-test
 

@@ -1,0 +1,8 @@
+ARG BASE_IMAGE=tls-maude-tool:dev
+FROM ${BASE_IMAGE}
+
+# Run scripts/build-local.sh before building this image.
+COPY tls-maude-tool.jar /app/tls-maude-tool.jar
+COPY build/mta-dsl-overlay/tls-attacker-lib /app/tls-attacker-lib
+COPY scripts/run-test.sh /app/scripts/run-test.sh
+RUN chmod +x /app/scripts/run-test.sh
