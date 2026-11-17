@@ -25,7 +25,8 @@ command fail after the manifest is written.
 Before fixing the experiment test set, check the target profile with
 TLS-Library's `--check-profile` command and pass its JSON output with
 `--eligibility-result <path>`. An `unsupported` result excludes the profile
-from generation and from the test count. Without that file the manifest says
+from generation and from the test count. The profile SHA-256 in the check
+result must match the current DSL file. Without that file the manifest says
 `not_checked`, and its count is a generation pilot rather than an eligible
 experiment denominator.
 

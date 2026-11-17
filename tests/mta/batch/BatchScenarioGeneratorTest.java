@@ -6,6 +6,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 
 /** Verifies separate calls, provenance, and deduplication without a TLS target. */
 public final class BatchScenarioGeneratorTest {
@@ -76,7 +78,10 @@ public final class BatchScenarioGeneratorTest {
         }
 
         Path eligibility = temporary.resolve("profile-check.json");
-        Files.writeString(eligibility, "{\"status\":\"unsupported\",\"reason\":\"missing option\"}\n");
+        String profileHash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                .digest(Files.readAllBytes(profile)));
+        Files.writeString(eligibility, "{\"status\":\"unsupported\",\"reason\":\"missing option\","
+                + "\"profile_sha256\":\"" + profileHash + "\"}\n");
         BatchScenarioGenerator.Result excluded = new BatchScenarioGenerator().generate(
                 profile, deviation, scenario, values, temporary.resolve("excluded"),
                 maude.toString(), 3, eligibility);

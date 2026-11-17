@@ -71,10 +71,10 @@ public final class BatchScenarioGenerator {
                 : new BehaviorSpecLoader().loadBehaviorDeviationSpecification(deviationPath);
         ValueDomainsSpec valueDomains = valueDomainPath == null
                 ? null : new ValueDomainsLoader().load(valueDomainPath);
-        ProfileEligibility eligibility = readEligibility(eligibilityResultPath);
+        String profileHash = hash(read(profilePath));
+        ProfileEligibility eligibility = readEligibility(eligibilityResultPath, profileHash);
         List<Binding> bindings = "unsupported".equals(eligibility.status())
                 ? List.of() : enumerate(template, valueDomains);
-        String profileHash = hash(read(profilePath));
         String deviationHash = deviationPath == null ? null : hash(read(deviationPath));
         String scenarioHash = hash(read(scenarioPath));
         String valueDomainHash = valueDomainPath == null ? null : hash(read(valueDomainPath));
@@ -240,7 +240,7 @@ public final class BatchScenarioGenerator {
         }
     }
 
-    private ProfileEligibility readEligibility(Path path) {
+    private ProfileEligibility readEligibility(Path path, String profileHash) {
         if (path == null) {
             return new ProfileEligibility("not_checked", "");
         }
@@ -249,6 +249,10 @@ public final class BatchScenarioGenerator {
             String status = response.path("status").asText();
             if (!"supported".equals(status) && !"unsupported".equals(status)) {
                 throw new IllegalArgumentException("Invalid TLS-Library profile status: " + status);
+            }
+            if (!profileHash.equals(response.path("profile_sha256").asText())) {
+                throw new IllegalArgumentException("TLS-Library profile check is for a different TLS profile: "
+                        + path);
             }
             return new ProfileEligibility(status, response.path("reason").asText(""));
         } catch (IOException e) {
