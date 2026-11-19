@@ -3,6 +3,7 @@ package mta.scenario;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import mta.user.common.ByteReferenceRegistry;
+import de.rub.nds.tlsattacker.core.workflow.observation.ExecutionEventEmitter;
 
 import javax.tools.*;
 import java.io.ByteArrayOutputStream;
@@ -11,7 +12,10 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.net.URI;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.*;
 
 public class ScenarioExecutor {
@@ -86,7 +90,13 @@ public class ScenarioExecutor {
     }
 
     public void execute(){
-        Class<?> compiledClass = compile(javaSource());
+        String source = javaSource();
+        Class<?> compiledClass = compile(source);
+        if (ExecutionEventEmitter.structuredOutputEnabled()) {
+            ExecutionEventEmitter.emit("TESTER", "TEST_CASE_PREPARED",
+                    "java_source_sha256", sha256(source),
+                    "java_source_bytes", source.getBytes(StandardCharsets.UTF_8).length);
+        }
 
         Method mainMethod = null;
         try {
@@ -99,6 +109,15 @@ public class ScenarioExecutor {
             throw new RuntimeException(e);
         } finally {
             ScenarioExecutionContextHolder.clear();
+        }
+    }
+
+    private static String sha256(String source) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(source.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is unavailable", exception);
         }
     }
 
