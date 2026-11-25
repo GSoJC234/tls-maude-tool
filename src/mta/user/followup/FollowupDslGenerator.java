@@ -3,6 +3,7 @@ package mta.user.followup;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import mta.user.behavior.BehaviorDeviationSpecification;
+import mta.user.behavior.BehaviorModificationSpec;
 import mta.user.behavior.BehaviorSpec;
 import mta.user.behavior.BehaviorSpecLoader;
 import mta.user.common.ActionExpression;
@@ -248,17 +249,24 @@ public final class FollowupDslGenerator {
                         actionValue(initialBehavior.getActionCondition(), "ruleMsgType")),
                 "D5 message type differs from first deviation");
         String operation = requiredText(key, "mutation_operation");
-        require("setM".equals(operation),
-                "The first follow-up pilot currently validates setM mutations only");
-        require(initialBehavior.getModificationSpecs().size() == 1
-                        && initialBehavior.getModificationSpecs().get(0)
-                        instanceof mta.user.behavior.BehaviorModificationSpec.SetMessage,
-                "First deviation must contain one setM modification");
-        var mutation = (mta.user.behavior.BehaviorModificationSpec.SetMessage)
-                initialBehavior.getModificationSpecs().get(0);
-        require(acceptedField.equals(mutation.field().source()),
+        require(initialBehavior.getModificationSpecs().size() == 1,
+                "First deviation must contain one modification");
+        BehaviorModificationSpec mutation = initialBehavior.getModificationSpecs().get(0);
+        UserTerm field;
+        UserTerm value;
+        if ("setM".equals(operation) && mutation instanceof BehaviorModificationSpec.SetMessage set) {
+            field = set.field();
+            value = set.value();
+        } else if ("add".equals(operation) && mutation instanceof BehaviorModificationSpec.AddMessage add) {
+            field = add.field();
+            value = add.value();
+        } else {
+            throw new IllegalArgumentException(
+                    "First deviation must match the mapping mutation operation (setM or add)");
+        }
+        require(acceptedField.equals(field.source()),
                 "Accepted field differs from first deviation mutation");
-        require(requiredText(key, "mutation_value").equals(mutation.value().source()),
+        require(requiredText(key, "mutation_value").equals(value.source()),
                 "D5 mutation value differs from first deviation");
     }
 

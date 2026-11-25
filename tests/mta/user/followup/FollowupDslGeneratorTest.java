@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import mta.user.behavior.BehaviorModificationSpec;
 import mta.user.behavior.BehaviorSpecLoader;
 import mta.user.scenario.ScenarioSpecLoader;
 
@@ -124,6 +125,73 @@ public final class FollowupDslGeneratorTest {
                 "[{\"id\":\"later\",\"parameters\":{}}]"));
         expectFailure(request, temporary.resolve("unsupported-extra"),
                 "extra_templates are not supported");
+
+        supportsAddedExtension(temporary);
+    }
+
+    private static void supportsAddedExtension(Path temporary) throws Exception {
+        Path input = Files.createDirectory(temporary.resolve("extension-inputs"));
+        Files.copy(Path.of("tests/fixtures/papers/proinspector/table1-3/tlsprofile.dsl"),
+                input.resolve("tlsprofile.dsl"));
+        Files.writeString(input.resolve("deviation.dsl"), """
+                BehaviorDeviationSpecification:
+                  - BehaviorId: addUnexpectedExtension
+                    Conditions: event = send and ruleMsgType = client_hello and node = client
+                    Modifications: add(keyShares, keyShare(secp256r1, client, 6804))
+                """);
+        Files.copy(Path.of("tests/fixtures/initial/p1-p5/scenario.dsl"),
+                input.resolve("scenario.dsl"));
+        Path registry = temporary.resolve("extension-d5.json");
+        Files.writeString(registry, """
+                {
+                  "schema_version": 1,
+                  "mappings": [{
+                    "id": "duplicate-key-share-v1",
+                    "accepted_field": "keyShares",
+                    "key": {
+                      "tls_version": "TLS13",
+                      "message_type": "client_hello",
+                      "mutation_operation": "add",
+                      "mutation_value": "keyShare(secp256r1, client, 6804)",
+                      "target_role": "Server",
+                      "receive_rule": "processClientHello"
+                    },
+                    "branches": [{
+                      "id": "accept-duplicate-key-share",
+                      "acceptance": {
+                        "behavior_id": "acceptDuplicateKeyShare",
+                        "phase": "after_first_deviation",
+                        "conditions": "ruleLabel = processClientHello and node = server",
+                        "modifications": "noCheck(3)"
+                      }
+                    }]
+                  }]
+                }
+                """);
+        Path request = temporary.resolve("extension-request.json");
+        Files.writeString(request, requestJson(input, registry, "[]")
+                .replace("serverKeyExchangeAlgorithm", "keyShares")
+                .replace("ske-pair-v1", "duplicate-key-share-v1"));
+        Path output = temporary.resolve("extension-output");
+        new FollowupDslGenerator().generate(request, output);
+        var behaviors = new BehaviorSpecLoader().loadBehaviorDeviationSpecification(
+                output.resolve("branch-accept-duplicate-key-share/deviation.dsl"))
+                .getBehaviorSpecs();
+        if (behaviors.size() != 2
+                || !"addUnexpectedExtension".equals(behaviors.get(0).getBehaviorId())
+                || !(behaviors.get(0).getModificationSpecs().get(0)
+                     instanceof BehaviorModificationSpec.AddMessage add)
+                || !"keyShares".equals(add.field().source())
+                || !"keyShare(secp256r1, client, 6804)".equals(add.value().source())) {
+            throw new AssertionError("P1 extension mutation was not preserved");
+        }
+        ObjectMapper json = new ObjectMapper();
+        ObjectNode wrong = (ObjectNode) json.readTree(registry.toFile());
+        ((ObjectNode) wrong.path("mappings").get(0).path("key"))
+                .put("mutation_operation", "setM");
+        json.writeValue(registry.toFile(), wrong);
+        expectFailure(request, temporary.resolve("extension-bad-operation"),
+                "mutation operation");
     }
 
     private static String requestJson(Path input, Path registry, String extras) {
