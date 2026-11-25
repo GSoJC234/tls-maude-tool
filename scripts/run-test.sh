@@ -5,6 +5,10 @@ COMMAND="${1:-generate}"
 shift || true
 
 case "$COMMAND" in
+  extend-followup|--extend-followup)
+    exec java -cp "$MTA_CLASSPATH" mta.main.Main --extend-followup "$@"
+    ;;
+
   generate-batch|--generate-batch)
     exec java -cp "$MTA_CLASSPATH" mta.main.Main --generate-batch "$@"
     ;;
@@ -103,6 +107,7 @@ case "$COMMAND" in
 
   *)
     echo "Usage:" >&2
+    echo "  run-test.sh extend-followup|--extend-followup [request.json] [output-dir]" >&2
     echo "  run-test.sh generate-batch|--generate-batch [tlsprofile.dsl] [deviation.dsl|--no-deviation] [scenario.dsl] [output-dir] [--value-domain valuedomain.dsl] [--eligibility-result TLS-Library-check.json] [--maude executable] [--max-results count] [--one-deviation true|false] [--max-normal-steps-per-star count] [--pattern-step-bound P5=count]" >&2
     echo "  run-test.sh generate-user|--generate-user [tlsprofile.dsl] [deviation.dsl|--no-deviation] [scenario.dsl] [output-dir?] [maude-executable?] [--value-domain valuedomains.dsl] [--max-results positive-integer]" >&2
     echo "  run-test.sh generate|--generate [tls-version] [requirement-index] [module-path] [output-dir]" >&2

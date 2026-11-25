@@ -1,0 +1,39 @@
+# First follow-up DSL pilot
+
+`--extend-followup request.json output-dir` is a separate feature from the
+legacy `--derive-exploitability` command. In the Docker tool image, invoke it
+as `run-test.sh extend-followup request.json output-dir`. The command does not
+run Maude or a TLS target. It reads one concrete initial Test Case and a
+versioned, researcher-authored D5 mapping registry, then emits cumulative DSL
+branches for a new Maude search from the initial state.
+
+The request JSON has `schema_version: 1`, `input_dir`, `run_id`, `case_id`,
+`profile_binding_id`, `acceptance_evidence_id`, `accepted_field`,
+`mapping_registry`, `mapping_id`, `max_additional_deviations` (1 through 5),
+and `extra_templates: []`. Paths in a Docker request must be container-visible.
+The request contains IDs and paths, not free-form DSL or RFC conclusions.
+
+The registry has `schema_version: 1` and a `mappings` array. Each selected
+mapping has `id`, `accepted_field`, a `key` identifying concrete TLS version,
+message type, mutation operation/value, target role, and receive rule, plus
+one or more `branches`. Each branch has an `id` and an `acceptance` object with
+`behavior_id`, `phase: after_first_deviation`, `conditions`, and
+`modifications`. Multiple `noCheck` and `setF` modifications may be written in
+one acceptance block and count as one additional deviation.
+
+For each mapping alternative, the command creates `branch-<id>/` with copied
+`tlsprofile.dsl` and value-domain DSL, cumulative `deviation.dsl`, a
+`scenario.dsl` whose executable goal is `handshakeDone`, and a
+`branch-manifest.json`. The scenario requires the first deviation and the
+acceptance behavior in order; it does not place `targetError` and
+`handshakeDone` in the same path. A root `followup-manifest.json` lists all
+branches. Source and output DSL hashes are stored by basename. No host path
+enters a branch identifier.
+
+This initial implementation supports one original behavior and one new D5
+acceptance block. A nonempty `extra_templates` list or an already cumulative
+input is rejected explicitly; support for ordered extra templates and later
+N-step expansions belongs to the next integration cycle. Registry status and
+RFC rationale are research metadata, not runtime verdicts. The artifact
+script is responsible for invoking this command, running the generated Test
+Case, and classifying observed results.
