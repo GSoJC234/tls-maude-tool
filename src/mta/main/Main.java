@@ -12,6 +12,7 @@ import mta.user.exploitability.ExploitabilityDerivationException;
 import mta.user.exploitability.ExploitabilityDerivationResult;
 import mta.user.exploitability.ExploitabilityDeriver;
 import mta.user.followup.FollowupDslGenerator;
+import mta.user.followup.FollowupDslComposer;
 import mta.visualizer.VisualizerConnector;
 
 import java.io.IOException;
@@ -32,6 +33,7 @@ public class Main {
             System.err.println("Usage: --generate [options] | --generate-user [options]"
                     + " | --generate-batch [options]"
                     + " | --extend-followup [request.json] [output dir]"
+                    + " | --compose-followup [request.json] [output dir]"
                     + " | --derive-exploitability [options] | --run [options] | --visual [options]");
             System.exit(1);
         }
@@ -42,6 +44,7 @@ public class Main {
             case "--generate-user" -> generateUserScenario(args);
             case "--generate-batch" -> generateBatchScenario(args);
             case "--extend-followup" -> extendFollowup(args);
+            case "--compose-followup" -> composeFollowup(args);
             case "--derive-exploitability" -> deriveExploitability(args);
             case "--run" ->  runScenario(args);
             case "--visual" -> runVisualizer(args);
@@ -64,6 +67,22 @@ public class Main {
             System.out.println("EXTEND_FOLLOWUP\tSUCCESS\t" + manifest);
         } catch (IllegalArgumentException | IOException error) {
             System.err.println("EXTEND_FOLLOWUP\tFAILED\t"
+                    + diagnosticText(error.getMessage()));
+            System.exit(2);
+        }
+    }
+
+    private static void composeFollowup(String[] args) {
+        if (args.length != 3) {
+            System.err.println("Usage: --compose-followup [request.json] [output dir]");
+            System.exit(2);
+        }
+        try {
+            Path manifest = new FollowupDslComposer().compose(
+                    Path.of(args[1]), Path.of(args[2]));
+            System.out.println("COMPOSE_FOLLOWUP\tSUCCESS\t" + manifest);
+        } catch (IllegalArgumentException | IOException error) {
+            System.err.println("COMPOSE_FOLLOWUP\tFAILED\t"
                     + diagnosticText(error.getMessage()));
             System.exit(2);
         }
