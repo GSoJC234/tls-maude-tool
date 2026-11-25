@@ -253,21 +253,28 @@ public final class FollowupDslGenerator {
                 "First deviation must contain one modification");
         BehaviorModificationSpec mutation = initialBehavior.getModificationSpecs().get(0);
         UserTerm field;
-        UserTerm value;
+        UserTerm value = null;
         if ("setM".equals(operation) && mutation instanceof BehaviorModificationSpec.SetMessage set) {
             field = set.field();
             value = set.value();
         } else if ("add".equals(operation) && mutation instanceof BehaviorModificationSpec.AddMessage add) {
             field = add.field();
             value = add.value();
+        } else if ("remove".equals(operation)
+                && mutation instanceof BehaviorModificationSpec.RemoveMessage remove) {
+            field = remove.field();
+            require(key.path("mutation_value").isMissingNode(),
+                    "D5 remove mapping must omit mutation_value");
         } else {
             throw new IllegalArgumentException(
-                    "First deviation must match the mapping mutation operation (setM or add)");
+                    "First deviation must match the mapping mutation operation (setM, add, or remove)");
         }
         require(acceptedField.equals(field.source()),
                 "Accepted field differs from first deviation mutation");
-        require(requiredText(key, "mutation_value").equals(value.source()),
-                "D5 mutation value differs from first deviation");
+        if (value != null) {
+            require(requiredText(key, "mutation_value").equals(value.source()),
+                    "D5 mutation value differs from first deviation");
+        }
     }
 
     private static String actionValue(ActionExpression expression, String field) {

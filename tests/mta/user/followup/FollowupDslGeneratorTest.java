@@ -127,6 +127,7 @@ public final class FollowupDslGeneratorTest {
                 "extra_templates are not supported");
 
         supportsAddedExtension(temporary);
+        supportsRemovedExtension(temporary);
     }
 
     private static void supportsAddedExtension(Path temporary) throws Exception {
@@ -192,6 +193,69 @@ public final class FollowupDslGeneratorTest {
         json.writeValue(registry.toFile(), wrong);
         expectFailure(request, temporary.resolve("extension-bad-operation"),
                 "mutation operation");
+    }
+
+    private static void supportsRemovedExtension(Path temporary) throws Exception {
+        Path input = Files.createDirectory(temporary.resolve("removed-extension-inputs"));
+        Files.copy(Path.of("tests/fixtures/papers/proinspector/table1-3/tlsprofile.dsl"),
+                input.resolve("tlsprofile.dsl"));
+        Files.writeString(input.resolve("deviation.dsl"), """
+                BehaviorDeviationSpecification:
+                  - BehaviorId: removeNecessaryExtension
+                    Conditions: event = send and ruleMsgType = client_hello and node = client
+                    Modifications: remove(keyShares)
+                """);
+        Files.copy(Path.of("tests/fixtures/initial/p1-p5/scenario.dsl"),
+                input.resolve("scenario.dsl"));
+        Path registry = temporary.resolve("removed-extension-d5.json");
+        Files.writeString(registry, """
+                {
+                  "schema_version": 1,
+                  "mappings": [{
+                    "id": "missing-key-share-v1",
+                    "accepted_field": "keyShares",
+                    "key": {
+                      "tls_version": "TLS13",
+                      "message_type": "client_hello",
+                      "mutation_operation": "remove",
+                      "target_role": "Server",
+                      "receive_rule": "processClientHello"
+                    },
+                    "branches": [{
+                      "id": "accept-missing-key-share",
+                      "acceptance": {
+                        "behavior_id": "acceptMissingKeyShare",
+                        "phase": "after_first_deviation",
+                        "conditions": "ruleLabel = processClientHello and node = server",
+                        "modifications": "noCheck(8)"
+                      }
+                    }]
+                  }]
+                }
+                """);
+        Path request = temporary.resolve("removed-extension-request.json");
+        Files.writeString(request, requestJson(input, registry, "[]")
+                .replace("serverKeyExchangeAlgorithm", "keyShares")
+                .replace("ske-pair-v1", "missing-key-share-v1"));
+        Path output = temporary.resolve("removed-extension-output");
+        new FollowupDslGenerator().generate(request, output);
+        var behaviors = new BehaviorSpecLoader().loadBehaviorDeviationSpecification(
+                output.resolve("branch-accept-missing-key-share/deviation.dsl"))
+                .getBehaviorSpecs();
+        if (behaviors.size() != 2
+                || !"removeNecessaryExtension".equals(behaviors.get(0).getBehaviorId())
+                || !(behaviors.get(0).getModificationSpecs().get(0)
+                     instanceof BehaviorModificationSpec.RemoveMessage remove)
+                || !"keyShares".equals(remove.field().source())) {
+            throw new AssertionError("P2 extension removal was not preserved");
+        }
+        ObjectMapper json = new ObjectMapper();
+        ObjectNode wrong = (ObjectNode) json.readTree(registry.toFile());
+        ((ObjectNode) wrong.path("mappings").get(0).path("key"))
+                .put("mutation_value", "bogus");
+        json.writeValue(registry.toFile(), wrong);
+        expectFailure(request, temporary.resolve("removed-extension-unexpected-value"),
+                "must omit mutation_value");
     }
 
     private static String requestJson(Path input, Path registry, String extras) {

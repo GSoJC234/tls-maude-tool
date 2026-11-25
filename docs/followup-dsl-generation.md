@@ -22,12 +22,14 @@ one or more `branches`. Each branch has an `id` and an `acceptance` object with
 one acceptance block and count as one additional deviation.
 
 The first mutation is checked against the selected registry key. This pilot
-supports `setM(field, value)` and `add(field, value)` as single first-deviation
-modifications; the `mutation_operation` key is respectively `setM` or `add`.
-The value is matched as the parsed DSL term, including a structured extension
-value such as `keyShare(secp256r1, client, 6804)`. This extends the original
-P3 field replacement path to the P1 added-extension path without changing the
-Maude model or inferring a D5 mapping automatically.
+supports `setM(field, value)`, `add(field, value)`, and `remove(field)` as
+single first-deviation modifications. The `mutation_operation` key uses the
+same operation name. For `setM` and `add`, `mutation_value` must match the
+parsed DSL term, including a structured extension value such as
+`keyShare(secp256r1, client, 6804)`. For `remove`, the mapping identifies only
+the field and omits `mutation_value`. This covers the P3 field replacement,
+P1 added extension, and P2 removed extension without changing the Maude model
+or inferring a D5 mapping automatically.
 
 For each mapping alternative, the command creates `branch-<id>/` with copied
 `tlsprofile.dsl` and value-domain DSL, cumulative `deviation.dsl`, a
