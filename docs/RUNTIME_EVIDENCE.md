@@ -23,6 +23,10 @@ Every event has `schemaVersion`, `eventSeq`, `actor`, `type`, `runId`, and
   emitted after the handler's `sendData` call returns.
 - `ASSERTION_FAILED` records `field`, `expected`, `actual`, and their encoded
   byte values. An alert-only mismatch is an observation, not a paper verdict.
+- `ACTION_EXECUTED` records each TLS workflow action's `actionIndex`,
+  `connectionId`, `actionClass`, `skipped`, and `failed`. It is emitted even for
+  a skipped send, so a later send of the same message cannot stand in for a
+  P5 injection action. It describes tester execution, not a paper verdict.
 - The existing `MESSAGE_SENT`, `MESSAGE_RECEIVED`, and `RECEIVE_ENDED` events
   are also copied to JSONL, preserving their action and connection identity.
 
