@@ -130,14 +130,38 @@ public final class FollowupDslGenerator {
                         "D5 acceptance node differs from target role");
                 require(!initialBehavior.getBehaviorId().equals(acceptanceBehavior.getBehaviorId()),
                         "Acceptance BehaviorId duplicates the first deviation");
-                require(1 <= maxAdditional, "D5 acceptance exceeds additional deviation limit");
+                List<BehaviorSpec> continuations = new ArrayList<>();
+                JsonNode continuationNodes = branch.path("continuations");
+                require(continuationNodes.isMissingNode() || continuationNodes.isArray(),
+                        "D5 continuations must be an array");
+                if (continuationNodes.isArray()) {
+                    for (JsonNode continuation : continuationNodes) {
+                        require("after_target_acceptance".equals(requiredText(continuation, "phase")),
+                                "D5 continuation phase must be after_target_acceptance");
+                        BehaviorSpec behavior = parseAcceptance(continuation);
+                        require(actionValue(behavior.getActionCondition(), "ruleLabel") != null
+                                && actionValue(behavior.getActionCondition(), "node") != null,
+                                "D5 continuation must identify a rule and node");
+                        continuations.add(behavior);
+                    }
+                }
+                require(1 + continuations.size() <= maxAdditional,
+                        "D5 branch exceeds additional deviation limit");
+                Set<String> behaviorIds = new LinkedHashSet<>();
+                behaviorIds.add(initialBehavior.getBehaviorId());
+                require(behaviorIds.add(acceptanceBehavior.getBehaviorId()),
+                        "Acceptance BehaviorId duplicates the first deviation");
+                for (BehaviorSpec behavior : continuations) {
+                    require(behaviorIds.add(behavior.getBehaviorId()),
+                            "D5 continuation BehaviorId is duplicated");
+                }
 
                 BehaviorDeviationSpecification cumulative = new BehaviorDeviationSpecification();
                 cumulative.addBehaviorSpec(initialBehavior);
                 cumulative.addBehaviorSpec(acceptanceBehavior);
+                continuations.forEach(cumulative::addBehaviorSpec);
                 ScenarioSpec followupScenario = followupScenario(
-                        originalScenario, initialBehavior.getBehaviorId(),
-                        acceptanceBehavior.getBehaviorId());
+                        originalScenario, new ArrayList<>(behaviorIds));
                 String deviationText = behaviorRenderer.render(cumulative);
                 String scenarioText = scenarioRenderer.render(followupScenario);
                 require(cumulative.getBehaviorSpecs().equals(behaviorLoader
@@ -182,10 +206,9 @@ public final class FollowupDslGenerator {
                 manifest.put("branch_id", branchId);
                 manifest.put("source", sourceRef);
                 manifest.put("mapping", mappingRef);
-                manifest.put("additional_deviation_count", 1);
+                manifest.put("additional_deviation_count", 1 + continuations.size());
                 manifest.put("max_additional_deviations", maxAdditional);
-                manifest.put("ordered_behavior_ids", List.of(
-                        initialBehavior.getBehaviorId(), acceptanceBehavior.getBehaviorId()));
+                manifest.put("ordered_behavior_ids", new ArrayList<>(behaviorIds));
                 manifest.put("output_hashes", outputHashes);
                 writeJson(branchDirectory.resolve("branch-manifest.json"), manifest);
                 branchEntries.add(Map.of("branch_id", branchId,
@@ -292,8 +315,7 @@ public final class FollowupDslGenerator {
         return null;
     }
 
-    private ScenarioSpec followupScenario(ScenarioSpec original, String triggerId,
-                                          String acceptanceId) {
+    private ScenarioSpec followupScenario(ScenarioSpec original, List<String> behaviorIds) {
         ScenarioSpec result = new ScenarioSpec();
         boolean hasHandshakeDone = false;
         Set<String> names = new LinkedHashSet<>();
@@ -315,16 +337,20 @@ public final class FollowupDslGenerator {
                             new UserTerm.Atom("done"))));
             names.add("handshakeDone");
         }
-        String triggerName = uniqueName("followupInitialDeviation", names);
-        result.addActionProposition(triggerName,
-                new ActionExpression.Atom("ruleLabel", new UserTerm.Atom(triggerId)));
-        String acceptanceName = uniqueName("followupAcceptance", names);
-        result.addActionProposition(acceptanceName,
-                new ActionExpression.Atom("ruleLabel", new UserTerm.Atom(acceptanceId)));
+        List<String> propositionNames = new ArrayList<>();
+        for (int index = 0; index < behaviorIds.size(); index++) {
+            String prefix = index == 0 ? "followupInitialDeviation"
+                    : index == 1 ? "followupAcceptance" : "followupContinuation" + (index - 1);
+            String name = uniqueName(prefix, names);
+            result.addActionProposition(name,
+                    new ActionExpression.Atom("ruleLabel", new UserTerm.Atom(behaviorIds.get(index))));
+            propositionNames.add(name);
+        }
         ScenarioExpression any = new ScenarioExpression.Star(
                 new ScenarioExpression.Step(new StepExpression.AnyStep()));
         ScenarioExpression sequence = any;
-        for (String name : List.of(triggerName, acceptanceName, "handshakeDone")) {
+        propositionNames.add("handshakeDone");
+        for (String name : propositionNames) {
             sequence = new ScenarioExpression.Sequence(sequence,
                     new ScenarioExpression.Reference(name));
             if (!"handshakeDone".equals(name)) {

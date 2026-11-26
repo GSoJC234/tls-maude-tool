@@ -187,6 +187,39 @@ public final class FollowupDslGeneratorTest {
             throw new AssertionError("P1 extension mutation was not preserved");
         }
         ObjectMapper json = new ObjectMapper();
+        ObjectNode withContinuation = (ObjectNode) json.readTree(registry.toFile());
+        ((ObjectNode) withContinuation.path("mappings").get(0).path("branches").get(0))
+                .set("continuations", json.readTree("""
+                        [{
+                          "behavior_id": "acceptTesterServerKeyExchange",
+                          "phase": "after_target_acceptance",
+                          "conditions": "ruleLabel = processServerKeyExchangeV2 and node = client",
+                          "modifications": "noCheck(6)"
+                        }]
+                        """));
+        json.writeValue(registry.toFile(), withContinuation);
+        Path continued = temporary.resolve("extension-continued-output");
+        new FollowupDslGenerator().generate(request, continued);
+        Path continuedBranch = continued.resolve("branch-accept-duplicate-key-share");
+        var continuedBehaviors = new BehaviorSpecLoader().loadBehaviorDeviationSpecification(
+                continuedBranch.resolve("deviation.dsl")).getBehaviorSpecs();
+        JsonNode continuedManifest = json.readTree(continuedBranch.resolve("branch-manifest.json").toFile());
+        String continuedScenario = Files.readString(continuedBranch.resolve("scenario.dsl"));
+        if (continuedBehaviors.size() != 3
+                || !"acceptTesterServerKeyExchange".equals(continuedBehaviors.get(2).getBehaviorId())
+                || continuedManifest.path("additional_deviation_count").asInt() != 2
+                || !continuedScenario.contains("followupContinuation1")
+                || continuedScenario.indexOf("followupAcceptance ;")
+                   >= continuedScenario.indexOf("followupContinuation1 ;")) {
+            throw new AssertionError("Ordered follow-up continuation was not preserved");
+        }
+        Files.writeString(request, Files.readString(request)
+                .replace("\"max_additional_deviations\": 5", "\"max_additional_deviations\": 1"));
+        expectFailure(request, temporary.resolve("extension-over-budget"),
+                "exceeds additional deviation limit");
+        Files.writeString(request, requestJson(input, registry, "[]")
+                .replace("serverKeyExchangeAlgorithm", "keyShares")
+                .replace("ske-pair-v1", "duplicate-key-share-v1"));
         ObjectNode wrong = (ObjectNode) json.readTree(registry.toFile());
         ((ObjectNode) wrong.path("mappings").get(0).path("key"))
                 .put("mutation_operation", "setM");

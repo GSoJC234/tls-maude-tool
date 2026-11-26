@@ -299,6 +299,7 @@ final class BehaviorValueToMaudeConverter {
                     normalizeSequence(attributeName, value, this::normalizeProtocolVersion);
             case "signatureAlgorithms", "selectedSignatureAlgorithms", "certificateAlgo" ->
                     normalizeSequence(attributeName, value, this::normalizeSignatureScheme);
+            case "selectedSignatureAlgorithm" -> normalizeSignatureScheme(value);
             case "keyShares", "selectedKeyShares" ->
                     normalizeSequence(attributeName, value, this::normalizeKeyShare);
             case "supportedGroups", "selectedSupportedGroups", "keyExchangeGroup" ->
@@ -865,6 +866,7 @@ final class BehaviorValueToMaudeConverter {
                 "selectedCompression",
                 "selectedSupportedVersions",
                 "selectedSignatureAlgorithms",
+                "selectedSignatureAlgorithm",
                 "selectedKeyShares",
                 "selectedSupportedGroups",
                 "selectedPskKeyExchangeModes",

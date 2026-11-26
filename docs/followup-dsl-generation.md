@@ -20,6 +20,12 @@ one or more `branches`. Each branch has an `id` and an `acceptance` object with
 `behavior_id`, `phase: after_first_deviation`, `conditions`, and
 `modifications`. Multiple `noCheck` and `setF` modifications may be written in
 one acceptance block and count as one additional deviation.
+When a target acceptance needs a separately reviewed model continuation, the
+branch may also contain ordered `continuations` with `behavior_id`,
+`phase: after_target_acceptance`, `conditions`, and `modifications`.
+Each continuation counts as one additional deviation. The generated scenario
+requires the initial deviation, target acceptance, and each continuation in
+file order before `handshakeDone`; the manifest records their ordered IDs.
 
 The first mutation is checked against the selected registry key. This pilot
 supports `setM(field, value)`, `add(field, value)`, and `remove(field)` as
@@ -40,10 +46,9 @@ acceptance behavior in order; it does not place `targetError` and
 branches. Source and output DSL hashes are stored by basename. No host path
 enters a branch identifier.
 
-This initial implementation supports one original behavior and one new D5
-acceptance block. A nonempty `extra_templates` list or an already cumulative
-input is rejected explicitly; support for ordered extra templates and later
-N-step expansions belongs to the next integration cycle. Registry status and
-RFC rationale are research metadata, not runtime verdicts. The artifact
-script is responsible for invoking this command, running the generated Test
-Case, and classifying observed results.
+This implementation supports one original behavior, one D5 acceptance block,
+and ordered registry continuations within the configured limit of five added
+BehaviorId blocks. A nonempty request `extra_templates` list or an already
+cumulative input is rejected explicitly. Registry status and RFC rationale
+are research metadata, not runtime verdicts. The artifact script invokes
+this command, runs the generated Test Case, and classifies observed results.
