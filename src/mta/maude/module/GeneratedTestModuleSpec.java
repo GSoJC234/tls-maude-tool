@@ -31,6 +31,7 @@ public class GeneratedTestModuleSpec {
     private ValueDomainsSpec valueDomainsSpec;
     private ScenarioSpec scenarioSpec;
     private ByteReferenceRegistry byteReferences;
+    private LifecycleSearchMode lifecycleSearchMode = LifecycleSearchMode.BASELINE;
 
     public String getModuleName() {
         return moduleName;
@@ -112,6 +113,15 @@ public class GeneratedTestModuleSpec {
 
     public void setExpectedResultSort(String expectedResultSort) {
         this.expectedResultSort = Objects.requireNonNull(expectedResultSort, "expectedResultSort must not be null");
+    }
+
+    public LifecycleSearchMode getLifecycleSearchMode() {
+        return lifecycleSearchMode;
+    }
+
+    public void setLifecycleSearchMode(LifecycleSearchMode lifecycleSearchMode) {
+        this.lifecycleSearchMode = Objects.requireNonNull(lifecycleSearchMode,
+                "lifecycleSearchMode must not be null");
     }
 
     public List<String> getExtraProtectingModules() {

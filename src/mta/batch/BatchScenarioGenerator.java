@@ -6,6 +6,7 @@ import mta.maude.MaudeRunManifest;
 import mta.maude.MaudeRunner;
 import mta.maude.module.GeneratedTestModuleRenderer;
 import mta.maude.module.GeneratedTestModuleSpec;
+import mta.maude.module.LifecycleSearchMode;
 import mta.maude.module.UserScenarioModuleBuilder;
 import mta.maude.result.GeneratedScenarioResultExtractor;
 import mta.scenario.ScenarioRunner;
@@ -129,20 +130,33 @@ public final class BatchScenarioGenerator {
                 : new BehaviorSpecLoader().loadBehaviorDeviationSpecification(deviationPath);
         ValueDomainsSpec valueDomains = valueDomainPath == null
                 ? null : new ValueDomainsLoader().load(valueDomainPath);
+        ScenarioSpec scenario = new ScenarioSpecLoader().loadScenarioSpec(scenarioPath);
         if (oneDeviation) {
             if (deviationPath == null || valueDomains == null) {
                 throw new IllegalArgumentException(
                         "--one-deviation true requires the fixed deviation.dsl and valuedomain.dsl");
             }
-            ScenarioSpec initialScenario = new ScenarioSpecLoader().loadScenarioSpec(scenarioPath);
-            InitialPatternTemplate.validate(template, initialScenario);
+            InitialPatternTemplate.validate(template, scenario);
         }
+        List<LifecycleSearchMode> lifecycleModes = LifecycleSearchPlanner.modes(
+                profiles, scenario, oneDeviation);
         String profileHash = hash(read(profilePath));
         ProfileEligibility eligibility = readEligibility(eligibilityResultPath, profileHash);
+        if (!"unsupported".equals(eligibility.status()) && lifecycleModes.size() > 1
+                && maxNormalStepsPerStar == null) {
+            throw new IllegalArgumentException("Implicit lifecycle search requires "
+                    + "--max-normal-steps-per-star");
+        }
         List<Binding> bindings = "unsupported".equals(eligibility.status())
                 ? List.of() : oneDeviation
                         ? enumerateOneDeviation(template, valueDomains, tester.getTlsRole())
                         : enumerate(template, valueDomains);
+        List<SearchRequest> searches = new ArrayList<>();
+        for (int bindingIndex = 0; bindingIndex < bindings.size(); bindingIndex++) {
+            for (LifecycleSearchMode mode : lifecycleModes) {
+                searches.add(new SearchRequest(bindingIndex, bindings.get(bindingIndex), mode));
+            }
+        }
         Map<String, Integer> patternBindings = oneDeviation
                 ? InitialPatternTemplate.emptyCoverage() : new LinkedHashMap<>();
         if (oneDeviation) {
@@ -184,16 +198,22 @@ public final class BatchScenarioGenerator {
         manifest.put("max_normal_steps_per_star", maxNormalStepsPerStar);
         manifest.put("pattern_step_bounds", patternStepBounds);
         manifest.put("binding_count", bindings.size());
+        manifest.put("invocation_count", searches.size());
+        manifest.put("lifecycle_modes", lifecycleModes.stream()
+                .map(LifecycleSearchMode::manifestValue).toList());
         manifest.put("invocations", invocations);
         Path manifestPath = outputDirectory.resolve("batch-manifest.json");
         updateProgress(manifest, manifestPath, rawResults, uniqueScenarios,
                 firstTestByFingerprint.size(), errors, timedOut);
-        for (int index = 0; index < bindings.size(); index++) {
-            Binding binding = bindings.get(index);
+        for (int index = 0; index < searches.size(); index++) {
+            SearchRequest search = searches.get(index);
+            Binding binding = search.binding();
             String invocationId = String.format("invocation-%06d", index);
             Path invocationDirectory = outputDirectory.resolve(invocationId);
             Map<String, Object> invocation = new LinkedHashMap<>();
             invocation.put("id", invocationId);
+            invocation.put("binding_index", search.bindingIndex());
+            invocation.put("lifecycle_mode", search.mode().manifestValue());
             invocation.put("binding", binding.sources());
             String pattern = null;
             if (oneDeviation) {
@@ -217,6 +237,7 @@ public final class BatchScenarioGenerator {
                 }
                 GeneratedTestModuleSpec spec = builder.fromFiles(profilePath, concreteDeviation,
                         scenarioPath, null);
+                spec.setLifecycleSearchMode(search.mode());
                 MaudeRunManifest maudeManifest = spec.toRunManifest();
                 maudeManifest.setMaxResults(maxResults);
                 maudeManifest.setMaxNormalStepsPerStar(effectiveBound);
@@ -419,6 +440,9 @@ public final class BatchScenarioGenerator {
 
     private record Binding(BehaviorDeviationSpecification behavior,
                            Map<String, Map<String, String>> sources) { }
+
+    private record SearchRequest(int bindingIndex, Binding binding,
+                                 LifecycleSearchMode mode) { }
 
     private record ProfileEligibility(String status, String reason) { }
 

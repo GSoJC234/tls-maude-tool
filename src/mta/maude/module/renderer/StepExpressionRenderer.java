@@ -40,6 +40,7 @@ public class StepExpressionRenderer {
 
     private final ActionExpressionRenderer actionExpressionRenderer;
     private final StateExpressionRenderer stateExpressionRenderer;
+    private final String anyStepTerm;
 
     public StepExpressionRenderer() {
         this(new ActionExpressionRenderer(), new StateExpressionRenderer());
@@ -47,8 +48,15 @@ public class StepExpressionRenderer {
 
     public StepExpressionRenderer(ActionExpressionRenderer actionExpressionRenderer,
                                   StateExpressionRenderer stateExpressionRenderer) {
+        this(actionExpressionRenderer, stateExpressionRenderer, "anyStep");
+    }
+
+    public StepExpressionRenderer(ActionExpressionRenderer actionExpressionRenderer,
+                                  StateExpressionRenderer stateExpressionRenderer,
+                                  String anyStepTerm) {
         this.actionExpressionRenderer = actionExpressionRenderer;
         this.stateExpressionRenderer = stateExpressionRenderer;
+        this.anyStepTerm = Objects.requireNonNull(anyStepTerm, "anyStepTerm must not be null");
     }
 
     public String render(StepExpression expression) {
@@ -102,7 +110,7 @@ public class StepExpressionRenderer {
             StepExpression expression,
             Map<String, PropositionBinding> propositionBindings) {
         if (expression instanceof StepExpression.AnyStep) {
-            return "anyStep";
+            return anyStepTerm;
         }
         if (expression instanceof StepExpression.Reference reference) {
             return resolveBinding(reference, propositionBindings).maudeName();

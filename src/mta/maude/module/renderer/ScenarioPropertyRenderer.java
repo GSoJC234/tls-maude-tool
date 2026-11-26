@@ -1,5 +1,6 @@
 package mta.maude.module.renderer;
 
+import mta.maude.module.LifecycleSearchMode;
 import mta.user.common.ScenarioExpression;
 import mta.user.profile.TLSProfiles;
 import mta.user.scenario.ScenarioSpec;
@@ -27,10 +28,16 @@ public class ScenarioPropertyRenderer {
 
     /** Resolve tester/target aliases from the profile, not from a fixed client/server role. */
     public String renderEq(String opName, ScenarioSpec scenarioSpec, TLSProfiles profiles) {
+        return renderEq(opName, scenarioSpec, profiles, LifecycleSearchMode.BASELINE);
+    }
+
+    public String renderEq(String opName, ScenarioSpec scenarioSpec, TLSProfiles profiles,
+                           LifecycleSearchMode lifecycleMode) {
         return new ScenarioPropertyRenderer(new StepExpressionRenderer(
                 new ActionExpressionRenderer(),
                 new StateExpressionRenderer(
-                        profiles.getTester().getTlsRole(), profiles.getTarget().getTlsRole())))
+                        profiles.getTester().getTlsRole(), profiles.getTarget().getTlsRole()),
+                lifecycleMode.anyStepTerm()))
                 .renderEq(opName, scenarioSpec);
     }
 
