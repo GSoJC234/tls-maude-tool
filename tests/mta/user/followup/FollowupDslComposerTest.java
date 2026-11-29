@@ -137,6 +137,96 @@ public final class FollowupDslComposerTest {
                 "[\"skipCertificate\",\"skipCertificateVerify\"]", "skipCertificate");
         expectFailure(request, temporary.resolve("wrong-parent-scenario"),
                 "initial_scenario_sha256 differs");
+
+        checkReviewedOriginalAmendment(temporary, inputs, template, request, registry);
+    }
+
+    private static void checkReviewedOriginalAmendment(Path temporary, Path inputs,
+                                                       Path template, Path request,
+                                                       Path registry) throws Exception {
+        String originalAmendment = """
+                "original_amendments": [{
+                  "behavior_id": "skipCertificate",
+                  "expected_conditions": "ruleLabel = buildClientCertificateV3 and node = client",
+                  "expected_modifications": "skip",
+                  "replacement_conditions": "ruleLabel = buildClientCertificateV3 and node = client and event = send",
+                  "append_modifications": "setF(clientState, V3C-CT-HLO)",
+                  "reviewed_parent_occurrence_action_index": 30
+                }],
+                """;
+        writeAmendmentRegistry(registry, inputs, template, originalAmendment);
+        Path amendedOutput = temporary.resolve("amended-original");
+        new FollowupDslComposer().compose(request, amendedOutput);
+        Path branch = amendedOutput.resolve("branch-advance-state");
+        JsonNode details = new ObjectMapper().readTree(
+                branch.resolve("branch-manifest.json").toFile());
+        var behaviors = new BehaviorSpecLoader().loadBehaviorDeviationSpecification(
+                branch.resolve("deviation.dsl")).getBehaviorSpecs();
+        var amended = behaviors.get(1);
+        require(behaviors.stream().map(item -> item.getBehaviorId()).toList().equals(
+                        List.of("advanceState", "skipCertificate", "skipCertificateVerify"))
+                        && amended.getModificationSpecs().size() == 2
+                        && amended.getModificationSpecs().get(0).equals(
+                                new BehaviorSpecLoader().loadBehaviorDeviationSpecification(
+                                        inputs.resolve("deviation.dsl"))
+                                        .getBehaviorSpecs().get(0).getModificationSpecs().get(0)),
+                "Original mutation was lost or reordered by amendment");
+        require(Files.readString(branch.resolve("deviation.dsl")).contains(
+                        "Modifications: skip and setF(clientState, V3C-CT-HLO)"),
+                "Appended state update is absent from cumulative DSL");
+        JsonNode audit = details.path("mapping").path("original_amendments").get(0);
+        require(details.path("amended_original_behavior_count").asInt() == 1
+                        && details.path("additional_deviation_count").asInt() == 1
+                        && details.path("source").path("selected_parent_wire_action_index").asInt() == 30
+                        && audit.path("original_conditions").asText().equals(
+                                "ruleLabel = buildClientCertificateV3 and node = client")
+                        && audit.path("replacement_conditions").asText().equals(
+                                "ruleLabel = buildClientCertificateV3 and node = client and event = send")
+                        && audit.path("original_modifications").asText().equals("skip")
+                        && audit.path("append_modifications").asText().equals(
+                                "setF(clientState, V3C-CT-HLO)"),
+                "Original amendment audit or selected occurrence was not recorded");
+
+        writeAmendmentRegistry(registry, inputs, template,
+                originalAmendment.replace("\"expected_modifications\": \"skip\"",
+                        "\"expected_modifications\": \"remove(supportedVersions)\""));
+        expectFailure(request, temporary.resolve("bad-original-modification"),
+                "expected_modifications differ");
+        writeAmendmentRegistry(registry, inputs, template,
+                originalAmendment.replace("\"reviewed_parent_occurrence_action_index\": 30",
+                        "\"reviewed_parent_occurrence_action_index\": -1"));
+        expectFailure(request, temporary.resolve("bad-reviewed-occurrence"),
+                "requires reviewed_parent_occurrence_action_index");
+    }
+
+    private static void writeAmendmentRegistry(Path path, Path inputs, Path template,
+                                                String originalAmendment) throws Exception {
+        Files.writeString(path, """
+                {
+                  "schema_version": 1,
+                  "mappings": [{
+                    "id": "pha-v1",
+                    "source": {
+                      "initial_behavior_ids": ["skipCertificate","skipCertificateVerify"],
+                      "initial_deviation_sha256": "%s",
+                      "initial_scenario_sha256": "%s"
+                    },
+                    "branches": [{
+                      "id": "advance-state",
+                      %s
+                      "ordered_blocks": [{
+                        "behavior_id": "advanceState",
+                        "conditions": "ruleLabel = buildPostClientAuthenticationV3 and node = server",
+                        "modifications": "setF(serverState, V3S-CT-CERT-VF)",
+                        "placement": {"before": "skipCertificate"}
+                      }],
+                      "scenario_template": {"path": "effect.dsl", "sha256": "%s"}
+                    }]
+                  }]
+                }
+                """.formatted(sha256(inputs.resolve("deviation.dsl")),
+                sha256(inputs.resolve("scenario.dsl")), originalAmendment,
+                sha256(template)));
     }
 
     private static void writeRegistry(Path path, String originalHash, String originalScenarioHash,

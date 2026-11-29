@@ -105,6 +105,32 @@ public final class FollowupDslComposer {
                 String branchId = identifier(branch, "id");
                 require(branchIds.add(branchId), "Duplicate branch id: " + branchId);
                 List<BehaviorSpec> cumulative = new ArrayList<>(original.getBehaviorSpecs());
+                List<Map<String, Object>> amendmentRecords = new ArrayList<>();
+                Set<String> amendedIds = new LinkedHashSet<>();
+                JsonNode amendments = branch.path("original_amendments");
+                require(amendments.isMissingNode() || amendments.isArray(),
+                        "original_amendments must be an array");
+                for (JsonNode amendment : amendments) {
+                    String behaviorId = identifier(amendment, "behavior_id");
+                    require(amendedIds.add(behaviorId),
+                            "Duplicate original amendment: " + behaviorId);
+                    int index = indexOf(cumulative, behaviorId);
+                    require(index >= 0, "Unknown original BehaviorId amendment: " + behaviorId);
+                    int occurrence = amendment.path("reviewed_parent_occurrence_action_index").asInt(-1);
+                    require(occurrence >= 0,
+                            "Original amendment requires reviewed_parent_occurrence_action_index");
+                    OriginalAmendment amended = amendOriginal(cumulative.get(index), amendment);
+                    cumulative.set(index, amended.behavior());
+                    Map<String, Object> record = new LinkedHashMap<>();
+                    record.put("behavior_id", behaviorId);
+                    record.put("reviewed_parent_occurrence_action_index", occurrence);
+                    record.put("original_conditions", amended.originalConditions());
+                    record.put("replacement_conditions", amended.replacementConditions());
+                    record.put("original_modifications", amended.originalModifications());
+                    record.put("append_modifications", amended.appendModifications());
+                    record.put("cumulative_modifications", amended.cumulativeModifications());
+                    amendmentRecords.add(record);
+                }
                 JsonNode blocks = branch.path("ordered_blocks");
                 require(blocks.isArray() && !blocks.isEmpty() && blocks.size() <= maxAdditional,
                         "Branch must add 1..max_additional_deviations ordered blocks");
@@ -167,6 +193,10 @@ public final class FollowupDslComposer {
                 source.put("parent_case_fingerprint", parentFingerprint);
                 source.put("profile_binding_id", bindingId);
                 source.put("first_failure_evidence_id", failureEvidenceId);
+                if (amendmentRecords.size() == 1) {
+                    source.put("selected_parent_wire_action_index",
+                            amendmentRecords.get(0).get("reviewed_parent_occurrence_action_index"));
+                }
                 source.put("input_hashes", sourceHashes);
                 Map<String, Object> mappingRef = new LinkedHashMap<>();
                 mappingRef.put("id", mappingId);
@@ -174,6 +204,7 @@ public final class FollowupDslComposer {
                 mappingRef.put("registry_sha256", sha256(registryPath));
                 mappingRef.put("scenario_template_sha256", templateHash);
                 mappingRef.put("ordered_insertions", placementRecords);
+                mappingRef.put("original_amendments", amendmentRecords);
                 Map<String, Object> branchManifest = new LinkedHashMap<>();
                 branchManifest.put("schema_version", SCHEMA_VERSION);
                 branchManifest.put("kind", "composed_followup_dsl_branch");
@@ -181,6 +212,7 @@ public final class FollowupDslComposer {
                 branchManifest.put("source", source);
                 branchManifest.put("mapping", mappingRef);
                 branchManifest.put("additional_deviation_count", blocks.size());
+                branchManifest.put("amended_original_behavior_count", amendmentRecords.size());
                 branchManifest.put("max_additional_deviations", maxAdditional);
                 branchManifest.put("ordered_behavior_ids", ids(cumulative));
                 branchManifest.put("output_hashes", outputHashes);
@@ -310,6 +342,69 @@ public final class FollowupDslComposer {
                 "Insertion must contain modifications");
         return parsed.get(0);
     }
+
+    /**
+     * Refines one reviewed occurrence of an initial deviation without replacing its
+     * wire mutation. The parent DSL is kept in the branch manifest by hash, and
+     * the appended mutations remain visible in the cumulative DSL and audit record.
+     */
+    private OriginalAmendment amendOriginal(BehaviorSpec original, JsonNode amendment) {
+        BehaviorDeviationSpecification one = new BehaviorDeviationSpecification();
+        one.addBehaviorSpec(original);
+        String rendered = behaviorRenderer.render(one);
+        String originalConditions = valueOnLine(rendered, "    Conditions: ");
+        String originalModifications = valueOnLine(rendered, "    Modifications: ");
+        require(originalConditions.equals(text(amendment, "expected_conditions")),
+                "Original amendment expected_conditions differ from parent BehaviorId: "
+                        + original.getBehaviorId());
+        require(originalModifications.equals(text(amendment, "expected_modifications")),
+                "Original amendment expected_modifications differ from parent BehaviorId: "
+                        + original.getBehaviorId());
+        String replacementConditions = singleLine(amendment, "replacement_conditions");
+        String appendModifications = singleLine(amendment, "append_modifications");
+        String cumulativeModifications = originalModifications + " and " + appendModifications;
+        String amendedText = rendered
+                .replace("    Conditions: " + originalConditions + System.lineSeparator(),
+                        "    Conditions: " + replacementConditions + System.lineSeparator())
+                .replace("    Modifications: " + originalModifications + System.lineSeparator(),
+                        "    Modifications: " + cumulativeModifications + System.lineSeparator());
+        List<BehaviorSpec> parsed = behaviorLoader
+                .loadBehaviorDeviationSpecificationFromString(amendedText).getBehaviorSpecs();
+        require(parsed.size() == 1, "Original amendment must parse to one BehaviorId block");
+        BehaviorSpec amended = parsed.get(0);
+        require(original.getBehaviorId().equals(amended.getBehaviorId())
+                        && original.getParameterDeclarations().equals(amended.getParameterDeclarations())
+                        && original.getParameterInstances().equals(amended.getParameterInstances()),
+                "Original amendment changed BehaviorId or parameter bindings");
+        List<mta.user.behavior.BehaviorModificationSpec> sourceModifications =
+                original.getModificationSpecs();
+        require(amended.getModificationSpecs().size() > sourceModifications.size()
+                        && amended.getModificationSpecs().subList(0, sourceModifications.size())
+                                .equals(sourceModifications),
+                "Original amendment must preserve all original modifications as a prefix");
+        return new OriginalAmendment(amended, originalConditions, replacementConditions,
+                originalModifications, appendModifications, cumulativeModifications);
+    }
+
+    private static String valueOnLine(String source, String prefix) {
+        for (String line : source.split("\\R")) {
+            if (line.startsWith(prefix)) {
+                return line.substring(prefix.length());
+            }
+        }
+        throw new IllegalArgumentException("Missing rendered DSL line: " + prefix.strip());
+    }
+
+    private static String singleLine(JsonNode node, String key) {
+        String value = text(node, key);
+        require(!value.contains("\n") && !value.contains("\r"),
+                key + " must be a single DSL line");
+        return value;
+    }
+
+    private record OriginalAmendment(BehaviorSpec behavior, String originalConditions,
+                                     String replacementConditions, String originalModifications,
+                                     String appendModifications, String cumulativeModifications) { }
 
     private static String placementAnchor(JsonNode placement) {
         require(placement.isObject() && placement.size() == 1,

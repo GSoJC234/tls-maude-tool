@@ -52,3 +52,22 @@ BehaviorId blocks. A nonempty request `extra_templates` list or an already
 cumulative input is rejected explicitly. Registry status and RFC rationale
 are research metadata, not runtime verdicts. The artifact script invokes
 this command, runs the generated Test Case, and classifies observed results.
+
+## Reviewed amendment of an initial occurrence
+
+The more general `--compose-followup request.json output-dir` command accepts
+multiple original BehaviorIds and ordered inserted blocks. A branch may also
+contain an `original_amendments` array when the reviewed first deviation must
+be restricted to one observed rule occurrence and its model state updated on
+that rule's RHS. Each entry has `behavior_id`, `expected_conditions`,
+`expected_modifications`, `replacement_conditions`, `append_modifications`,
+and `reviewed_parent_occurrence_action_index`. The expected values must match
+the canonical rendering of the original block. The composer preserves every
+original modification, appends the new ones in order, and rejects duplicate
+or unknown original BehaviorIds. It records both condition versions, all
+modifications, the reviewed parent action index, and the parent DSL hashes in
+the branch manifest. The branch's `additional_deviation_count` still counts
+new `ordered_blocks`; `amended_original_behavior_count` reports amendments
+separately. The composer only checks DSL structure and provenance, not whether
+the reported first failure or the resulting TLS effect is scientifically
+valid.
