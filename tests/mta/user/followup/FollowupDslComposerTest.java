@@ -91,6 +91,12 @@ public final class FollowupDslComposerTest {
                         details.path("source").path("input_hashes")
                                 .path("deviation.dsl").asText()),
                 "Parent deviation hash not recorded");
+        Path repeated = temporary.resolve("composed-repeat");
+        Path repeatedManifest = new FollowupDslComposer().compose(request, repeated);
+        require(sha256(manifest).equals(sha256(repeatedManifest))
+                        && sha256(branch.resolve("branch-manifest.json")).equals(sha256(
+                                repeated.resolve("branch-advance-state/branch-manifest.json"))),
+                "Identical composition inputs changed the manifest bytes");
 
         writeRegistry(registry, sha256(inputs.resolve("deviation.dsl")),
                 sha256(inputs.resolve("scenario.dsl")), sha256(template),

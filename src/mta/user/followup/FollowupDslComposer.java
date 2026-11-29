@@ -145,8 +145,11 @@ public final class FollowupDslComposer {
                     int index = indexOf(cumulative, anchor);
                     require(index >= 0, "Unknown placement anchor: " + anchor);
                     cumulative.add(before ? index : index + 1, added);
-                    placementRecords.add(Map.of("behavior_id", added.getBehaviorId(),
-                            "relative_to", anchor, "position", before ? "before" : "after"));
+                    Map<String, String> placement = new LinkedHashMap<>();
+                    placement.put("behavior_id", added.getBehaviorId());
+                    placement.put("relative_to", anchor);
+                    placement.put("position", before ? "before" : "after");
+                    placementRecords.add(placement);
                 }
                 BehaviorDeviationSpecification cumulativeSpec = new BehaviorDeviationSpecification();
                 cumulative.forEach(cumulativeSpec::addBehaviorSpec);
@@ -218,9 +221,11 @@ public final class FollowupDslComposer {
                 branchManifest.put("output_hashes", outputHashes);
                 Path branchManifestPath = branchDirectory.resolve("branch-manifest.json");
                 writeJson(branchManifestPath, branchManifest);
-                branchEntries.add(Map.of("branch_id", branchId,
-                        "directory", "branch-" + branchId,
-                        "manifest_sha256", sha256(branchManifestPath)));
+                Map<String, Object> branchEntry = new LinkedHashMap<>();
+                branchEntry.put("branch_id", branchId);
+                branchEntry.put("directory", "branch-" + branchId);
+                branchEntry.put("manifest_sha256", sha256(branchManifestPath));
+                branchEntries.add(branchEntry);
             }
             Map<String, Object> rootManifest = new LinkedHashMap<>();
             rootManifest.put("schema_version", SCHEMA_VERSION);
