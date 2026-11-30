@@ -23,7 +23,8 @@ public final class LifecycleSearchPlannerTest {
         Path ticketCase = Path.of("tests/fixtures/papers/dy-fuzzer/table2-6");
         TLSProfiles ticket = profiles.loadTLSProfiles(ticketCase.resolve("tlsprofile.dsl"));
         assertModes(LifecycleSearchPlanner.modes(ticket, fixed, true),
-                LifecycleSearchMode.BASELINE, LifecycleSearchMode.RESUME_V3);
+                LifecycleSearchMode.BASELINE, LifecycleSearchMode.RESUME_V3,
+                LifecycleSearchMode.RESUME_V3_AFTER_HRR);
         assertModes(LifecycleSearchPlanner.modes(ticket, fixed, false),
                 LifecycleSearchMode.BASELINE);
         assertModes(LifecycleSearchPlanner.modes(ticket,
@@ -32,12 +33,41 @@ public final class LifecycleSearchPlannerTest {
 
         String rendered = new ScenarioPropertyRenderer().renderEq(
                 "scenarioProperty", fixed, ticket, LifecycleSearchMode.RESUME_V3);
-        if (!rendered.contains("anyStepWithLifecycle(resumeV3Lifecycle)")) {
-            throw new AssertionError("Lifecycle step was not projected: " + rendered);
+        if (!rendered.contains("anyStepWithLifecycle(resumeV3Lifecycle)")
+                || !rendered.contains("@nthHandshake = av[2] and")) {
+            throw new AssertionError("Resume search did not require the second handshake: " + rendered);
         }
         String legacy = new ScenarioPropertyRenderer().renderEq("scenarioProperty", fixed, ticket);
-        if (legacy.contains("anyStepWithLifecycle") || !legacy.contains("anyStep")) {
+        if (legacy.contains("anyStepWithLifecycle") || legacy.contains("@nthHandshake = av[2]")
+                || !legacy.contains("anyStep")) {
             throw new AssertionError("Legacy rendering changed: " + legacy);
+        }
+        String resume2 = new ScenarioPropertyRenderer().renderEq(
+                "scenarioProperty", fixed, ticket, LifecycleSearchMode.RESUME_V2);
+        if (resume2.contains("@nthHandshake = av[2]")) {
+            throw new AssertionError("TLS 1.2 lifecycle rendering changed: " + resume2);
+        }
+
+        Path hrrCase = Path.of("tests/fixtures/old/cve-2026-34873/tlsprofile.dsl");
+        TLSProfiles hrrProfile = profiles.loadTLSProfiles(hrrCase);
+        assertModes(LifecycleSearchPlanner.modes(hrrProfile, fixed, true),
+                LifecycleSearchMode.BASELINE, LifecycleSearchMode.RESUME_V3,
+                LifecycleSearchMode.RESUME_V3_AFTER_HRR);
+        TLSProfiles twoTicketHrr = profiles.loadTLSProfilesFromString(
+                Files.readString(hrrCase).replace("newSessionTicketCount: 1",
+                        "newSessionTicketCount: 2"));
+        assertModes(LifecycleSearchPlanner.modes(twoTicketHrr, fixed, true),
+                LifecycleSearchMode.BASELINE, LifecycleSearchMode.RESUME_V3,
+                LifecycleSearchMode.RESUME_V3_AFTER_HRR);
+        String afterHrr = new ScenarioPropertyRenderer().renderEq(
+                "scenarioProperty", fixed, hrrProfile, LifecycleSearchMode.RESUME_V3_AFTER_HRR);
+        if (!afterHrr.contains("anyStepWithLifecycle(resumeV3Lifecycle)")
+                || !afterHrr.contains("@nthHandshake = av[2]")
+                || !afterHrr.contains("@clientState = av[V3C-SEC-INIT]")) {
+            throw new AssertionError("HRR search did not select second ClientHello: " + afterHrr);
+        }
+        if (rendered.contains("@clientState = av[V3C-SEC-INIT]")) {
+            throw new AssertionError("Ordinary resumed ClientHello search was narrowed: " + rendered);
         }
 
         Path resume2Case = Path.of("tests/fixtures/old/cve-2022-38153/tlsprofile.dsl");

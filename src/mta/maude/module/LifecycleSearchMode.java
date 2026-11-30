@@ -4,6 +4,7 @@ package mta.maude.module;
 public enum LifecycleSearchMode {
     BASELINE(null),
     RESUME_V3("resumeV3Lifecycle"),
+    RESUME_V3_AFTER_HRR("resumeV3Lifecycle"),
     RESUME_V2("resumeV2Lifecycle"),
     FULL_RECONNECT("fullReconnectLifecycle"),
     RENEGOTIATE_V2("renegotiateV2Lifecycle");

@@ -73,6 +73,22 @@ public class ScenarioTransformVisitor extends ScenarioBaseVisitor<String> {
         if (ctx.hex_bytes_call() != null) {
             return visit(ctx.hex_bytes_call());
         }
+        if ("prepareEndpointInjection".equals(ctx.function_name().getText())
+                && ctx.argumentList() != null
+                && ctx.argumentList().argument().size() == 6) {
+            List<ScenarioParser.ArgumentContext> arguments = ctx.argumentList().argument();
+            ScenarioParser.NonceContext source = arguments.get(5).nonce();
+            if (source == null || (source.zeroNonce == null && source.noNonce == null)) {
+                throw new IllegalArgumentException(
+                        "P5 master-secret source must be zeroNonce or noNonce");
+            }
+            String mode = source.zeroNonce != null ? "ZERO_48" : "CURRENT";
+            return "session.prepareEndpointInjection("
+                    + arguments.subList(0, 5).stream().map(this::visit)
+                            .collect(Collectors.joining(", "))
+                    + ", de.rub.nds.tlsattacker.core.workflow.action.custom.Tls12MasterSecretSource."
+                    + mode + ")";
+        }
         StringBuilder sb = new StringBuilder();
         sb.append("session").append(".").append(visit(ctx.function_name())).append("(");
         if(ctx.argumentList() != null) {

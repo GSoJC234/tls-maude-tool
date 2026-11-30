@@ -41,14 +41,20 @@ final class LifecycleSearchPlanner {
         if (client.getTlsRole() != TLSRole.Client || server.getTlsRole() != TLSRole.Server) {
             throw new IllegalArgumentException("Lifecycle search requires one Client and one Server profile");
         }
-        // A finite one-ticket exchange permits one optional TLS 1.3 resumption.
-        // The model additionally requires both counters to reach zero and both
-        // endpoints to retain PSK information before choosing close/resume.
-        if (hasCount(client, "newSessionTicketCount", 1)
-                && hasCount(server, "newSessionTicketCount", 1)
+        // One ticket enables TLS 1.3 resumption; a second budgeted ticket may
+        // be sent on the resumed TLS 1.2 path in the CVE profile.
+        if (hasResumptionTicketBudget(client)
+                && hasResumptionTicketBudget(server)
                 && offersVersion(client, "TLS-13") && offersVersion(server, "TLS-13")
                 && enabled(client, "SessionTicket") && enabled(server, "SessionTicket")) {
             modes.add(LifecycleSearchMode.RESUME_V3);
+            // Keep the ordinary resumption search intact. A second call can
+            // reserve its three raw results for an HRR-following deviation
+            // when the profile actually permits a different retry group.
+            if (tester.getTlsRole() == TLSRole.Client
+                    && hasHrrKeyShareMismatch(client, server)) {
+                modes.add(LifecycleSearchMode.RESUME_V3_AFTER_HRR);
+            }
         }
         if (enabled(client, "resumption2") || enabled(server, "resumption2")) {
             modes.add(LifecycleSearchMode.RESUME_V2);
@@ -62,14 +68,16 @@ final class LifecycleSearchPlanner {
         return List.copyOf(modes);
     }
 
-    private static boolean hasCount(TLSProfile profile, String name, int count) {
-        List<UserTerm> values = profile.getRawFields().get(name);
+    private static boolean hasResumptionTicketBudget(TLSProfile profile) {
+        List<UserTerm> values = profile.getRawFields().get("newSessionTicketCount");
         if (values == null) {
             return false;
         }
-        List<UserTerm> normalized = TLSProfileValueNormalizer.toMaudeTerms(name, values);
+        List<UserTerm> normalized = TLSProfileValueNormalizer.toMaudeTerms(
+                "newSessionTicketCount", values);
         return normalized.size() == 1
-                && Integer.toString(count).equals(normalized.get(0).source());
+                && ("1".equals(normalized.get(0).source())
+                    || "2".equals(normalized.get(0).source()));
     }
 
     private static boolean offersVersion(TLSProfile profile, String version) {
@@ -78,6 +86,30 @@ final class LifecycleSearchPlanner {
         List<UserTerm> values = profile.getRawFields().get(field);
         return values != null && TLSProfileValueNormalizer.toMaudeTerms(field, values).stream()
                 .anyMatch(value -> version.equals(value.source()));
+    }
+
+    private static boolean hasHrrKeyShareMismatch(TLSProfile client, TLSProfile server) {
+        Set<String> shares = values(client, "KeyShares");
+        Set<String> clientGroups = values(client, "SupportedGroups");
+        Set<String> serverGroups = values(server, "SupportedGroups");
+        if (shares.isEmpty() || clientGroups.isEmpty() || serverGroups.isEmpty()
+                || !clientGroups.containsAll(shares)) {
+            return false;
+        }
+        return shares.stream().noneMatch(serverGroups::contains)
+                && clientGroups.stream().anyMatch(serverGroups::contains);
+    }
+
+    private static Set<String> values(TLSProfile profile, String field) {
+        List<UserTerm> values = profile.getRawFields().get(field);
+        if (values == null) {
+            return Set.of();
+        }
+        Set<String> normalized = new LinkedHashSet<>();
+        for (UserTerm value : TLSProfileValueNormalizer.toMaudeTerms(field, values)) {
+            normalized.add(value.source());
+        }
+        return normalized;
     }
 
     private static boolean enabled(TLSProfile profile, String name) {

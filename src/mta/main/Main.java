@@ -266,7 +266,7 @@ public class Main {
                     + "[--value-domain valuedomain.dsl] [--maude executable] [--max-results count] "
                     + "[--eligibility-result TLS-Library-check.json] [--one-deviation true|false] "
                     + "[--maude-timeout-seconds count] [--max-normal-steps-per-star count] "
-                    + "[--pattern-step-bound P5=count]");
+                    + "[--pattern-step-bound P5=count] [--http-probe-alias connection-alias]");
         }
         Path profile = Path.of(args[1]);
         Path deviation = "--no-deviation".equals(args[2]) ? null : Path.of(args[2]);
@@ -280,6 +280,7 @@ public class Main {
         int maudeTimeoutSeconds = 120;
         Integer maxNormalStepsPerStar = null;
         Map<String, Integer> patternStepBounds = new LinkedHashMap<>();
+        String httpProbeAlias = null;
         for (int index = 5; index < args.length; index += 2) {
             if (index + 1 >= args.length) {
                 throw new IllegalArgumentException(args[index] + " requires a value");
@@ -288,6 +289,7 @@ public class Main {
                 case "--value-domain", "--value-domains" -> valueDomain = Path.of(args[index + 1]);
                 case "--eligibility-result" -> eligibilityResult = Path.of(args[index + 1]);
                 case "--maude" -> maude = args[index + 1];
+                case "--http-probe-alias" -> httpProbeAlias = args[index + 1];
                 case "--one-deviation" -> {
                     if (!"true".equals(args[index + 1]) && !"false".equals(args[index + 1])) {
                         throw new IllegalArgumentException("--one-deviation requires true or false");
@@ -349,7 +351,7 @@ public class Main {
         BatchScenarioGenerator.Result result = new BatchScenarioGenerator().generate(
                 profile, deviation, scenario, valueDomain, output, maude, maxResults,
                 eligibilityResult, oneDeviation, maudeTimeoutSeconds, maxNormalStepsPerStar,
-                patternStepBounds);
+                patternStepBounds, httpProbeAlias);
         System.out.println("Batch manifest: " + result.manifestPath());
         System.out.println("Bindings: " + result.bindingCount()
                 + ", raw results: " + result.rawResultCount()
@@ -415,7 +417,7 @@ public class Main {
 
     private static void runScenario(String[] args) {
         if (args.length < 10) {
-            System.err.println("Usage: --run [scenario path] [mode] [ip] [port] [ca certificate path] [certificate path] [private key path] [tls-attacker configuration path] [output file path] [--profile tls profile path] [--byte-profile tlsprofile.dsl] [--byte-deviation deviation.dsl] [--byte-value-domain valuedomains.dsl]");
+            System.err.println("Usage: --run [scenario path] [mode] [ip] [port] [ca certificate path] [certificate path] [private key path] [tls-attacker configuration path] [output file path] [--profile tls profile path] [--byte-profile tlsprofile.dsl] [--byte-deviation deviation.dsl] [--byte-value-domain valuedomains.dsl] [--http-probe-alias connection-alias]");
             System.exit(1);
         }
         String scenarioPath = args[1];
@@ -458,33 +460,42 @@ public class Main {
                 runOptions.byteProfilePath() == null ? targetProfilePath : runOptions.byteProfilePath(),
                 runOptions.byteDeviationPath(),
                 runOptions.byteValueDomainPath());
+        if (runOptions.httpProbeAlias() != null) {
+            if (!"client".equalsIgnoreCase(testerMode)) {
+                throw new IllegalArgumentException("HTTP probe currently requires a client tester");
+            }
+            scenarioRunner.withHttpProbe(runOptions.httpProbeAlias());
+        }
         scenarioRunner.execute();
     }
 
     private record RunOptions(Path targetProfilePath, Path byteProfilePath, Path byteDeviationPath,
-                              Path byteValueDomainPath) { }
+                              Path byteValueDomainPath, String httpProbeAlias) { }
 
     private static RunOptions parseRunOptions(String[] args) {
         Path profilePath = null;
         Path byteProfile = null;
         Path byteDeviation = null;
         Path byteValueDomain = null;
+        String httpProbeAlias = null;
         int index = 10;
         while (index < args.length) {
             if (index + 1 >= args.length) {
-                throw new IllegalArgumentException(args[index] + " requires a path");
+                throw new IllegalArgumentException(args[index] + " requires a value");
             }
-            Path value = Path.of(args[index + 1]);
+            String argument = args[index + 1];
             switch (args[index]) {
-                case "--profile" -> profilePath = value;
-                case "--byte-profile" -> byteProfile = value;
-                case "--byte-deviation" -> byteDeviation = value;
-                case "--byte-value-domain" -> byteValueDomain = value;
+                case "--profile" -> profilePath = Path.of(argument);
+                case "--byte-profile" -> byteProfile = Path.of(argument);
+                case "--byte-deviation" -> byteDeviation = Path.of(argument);
+                case "--byte-value-domain" -> byteValueDomain = Path.of(argument);
+                case "--http-probe-alias" -> httpProbeAlias = argument;
                 default -> throw new IllegalArgumentException("Unknown --run option: " + args[index]);
             }
             index += 2;
         }
-        return new RunOptions(profilePath, byteProfile, byteDeviation, byteValueDomain);
+        return new RunOptions(profilePath, byteProfile, byteDeviation, byteValueDomain,
+                httpProbeAlias);
     }
 
     private static void runVisualizer(String[] args) {

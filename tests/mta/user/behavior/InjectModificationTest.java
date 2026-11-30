@@ -42,6 +42,20 @@ public final class InjectModificationTest {
         check(parameterizedMaude.contains("inject(tls-12-change-cipher-spec(false))"),
                 "inject arguments must support nested terms and parameter substitution");
 
+        BehaviorDeviationSpecification zeroMaster = loader.loadBehaviorDeviationSpecificationFromString("""
+                BehaviorDeviationSpecification:
+                  - BehaviorId: zeroMasterCcs
+                    Conditions: ruleLabel = injectClient
+                    Modifications: inject(tls-12-change-cipher-spec(true, zeroNonce))
+                  - BehaviorId: zeroMasterFinished
+                    Conditions: ruleLabel = injectClient
+                    Modifications: inject(tls-12-finished(zeroNonce))
+                """);
+        String zeroMasterMaude = renderer.render(zeroMaster);
+        check(zeroMasterMaude.contains("inject(tls-12-change-cipher-spec(true, zeroNonce))")
+                        && zeroMasterMaude.contains("inject(tls-12-finished(zeroNonce))"),
+                "explicit zero-master P5 selectors must survive DSL-to-Maude lowering");
+
         BehaviorDeviationSpecification legacy = loader.loadBehaviorDeviationSpecificationFromString("""
                 BehaviorDeviationSpecification:
                   - BehaviorId: legacyInject

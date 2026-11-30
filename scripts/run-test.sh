@@ -113,10 +113,10 @@ case "$COMMAND" in
     echo "Usage:" >&2
     echo "  run-test.sh compose-followup|--compose-followup [request.json] [output-dir]" >&2
     echo "  run-test.sh extend-followup|--extend-followup [request.json] [output-dir]" >&2
-    echo "  run-test.sh generate-batch|--generate-batch [tlsprofile.dsl] [deviation.dsl|--no-deviation] [scenario.dsl] [output-dir] [--value-domain valuedomain.dsl] [--eligibility-result TLS-Library-check.json] [--maude executable] [--max-results count] [--one-deviation true|false] [--max-normal-steps-per-star count] [--pattern-step-bound P5=count]" >&2
+    echo "  run-test.sh generate-batch|--generate-batch [tlsprofile.dsl] [deviation.dsl|--no-deviation] [scenario.dsl] [output-dir] [--value-domain valuedomain.dsl] [--eligibility-result TLS-Library-check.json] [--maude executable] [--max-results count] [--one-deviation true|false] [--max-normal-steps-per-star count] [--pattern-step-bound P5=count] [--http-probe-alias connection-alias]" >&2
     echo "  run-test.sh generate-user|--generate-user [tlsprofile.dsl] [deviation.dsl|--no-deviation] [scenario.dsl] [output-dir?] [maude-executable?] [--value-domain valuedomains.dsl] [--max-results positive-integer]" >&2
     echo "  run-test.sh generate|--generate [tls-version] [requirement-index] [module-path] [output-dir]" >&2
-    echo "  run-test.sh run|--run [scenario-path] [mode] [ip] [port] [ca-cert-path] [cert-path] [key-path] [tls-attacker-config-path] [output-path] [--profile tlsprofile.dsl] [--byte-profile tlsprofile.dsl] [--byte-deviation deviation.dsl] [--byte-value-domain valuedomains.dsl]" >&2
+    echo "  run-test.sh run|--run [scenario-path] [mode] [ip] [port] [ca-cert-path] [cert-path] [key-path] [tls-attacker-config-path] [output-path] [--profile tlsprofile.dsl] [--byte-profile tlsprofile.dsl] [--byte-deviation deviation.dsl] [--byte-value-domain valuedomains.dsl] [--http-probe-alias connection-alias]" >&2
     echo "  run-test.sh shell" >&2
     exit 2
     ;;

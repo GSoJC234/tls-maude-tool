@@ -41,6 +41,7 @@ public class ScenarioRunner {
     private TargetExecutionMetadata targetExecutionMetadata = TargetExecutionMetadata.empty();
     private MitmRuntimeConfig mitmRuntimeConfig;
     private ByteReferenceRegistry byteReferences;
+    private String httpProbeAlias;
 
     public ScenarioRunner(String sceanrio, Path testerConfigPath, Path outputDir) {
         this.scenario = sceanrio;
@@ -231,12 +232,34 @@ public class ScenarioRunner {
         return executor.javaSource();
     }
 
+    /** Add a fixed HTTP effect probe after the model-generated actions on this connection. */
+    public ScenarioRunner withHttpProbe(String connectionAlias) {
+        if (connectionAlias == null || connectionAlias.isBlank()) {
+            throw new IllegalArgumentException("HTTP probe requires a connection alias");
+        }
+        this.httpProbeAlias = connectionAlias;
+        return this;
+    }
+
     private ScenarioExecutor createExecutor() {
         List<Node> nodeList = nodes != null ? nodes : getConfig().getNodes();
         String transformedScenario = scenarioTransform(scenario, nodeList);
+        if (httpProbeAlias != null) {
+            if (nodeList.size() != 1 || !"client".equalsIgnoreCase(nodeList.get(0).getMode())) {
+                throw new IllegalArgumentException("HTTP probe currently requires a client tester");
+            }
+            String alias = "\"" + httpProbeAlias + "\"";
+            int lastConnect = transformedScenario.lastIndexOf("session.connect(" + alias);
+            int lastClose = transformedScenario.lastIndexOf("session.close(" + alias);
+            if (lastConnect < 0 || lastClose > lastConnect) {
+                throw new IllegalArgumentException(
+                        "HTTP probe requires an open client connection in the generated Scen: "
+                                + httpProbeAlias);
+            }
+        }
         return new ScenarioExecutor(
                 transformedScenario, tlsAttackerConfigPath.toString(),
-                targetExecutionMetadata, mitmRuntimeConfig, byteReferences);
+                targetExecutionMetadata, mitmRuntimeConfig, byteReferences, httpProbeAlias);
     }
 
     private Node buildNode(

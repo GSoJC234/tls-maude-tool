@@ -27,6 +27,7 @@ public class ScenarioExecutor {
     private final TargetExecutionMetadata targetExecutionMetadata;
     private final MitmRuntimeConfig mitmRuntimeConfig;
     private final ByteReferenceRegistry byteReferences;
+    private final String httpProbeAlias;
 
     public ScenarioExecutor(String scenario, String tlsAttackerConfigPath) {
         this(scenario, tlsAttackerConfigPath, TargetExecutionMetadata.empty());
@@ -50,6 +51,16 @@ public class ScenarioExecutor {
                             TargetExecutionMetadata targetExecutionMetadata,
                             MitmRuntimeConfig mitmRuntimeConfig,
                             ByteReferenceRegistry byteReferences) {
+        this(scenario, tlsAttackerConfigPath, targetExecutionMetadata,
+                mitmRuntimeConfig, byteReferences, null);
+    }
+
+    public ScenarioExecutor(String scenario,
+                            String tlsAttackerConfigPath,
+                            TargetExecutionMetadata targetExecutionMetadata,
+                            MitmRuntimeConfig mitmRuntimeConfig,
+                            ByteReferenceRegistry byteReferences,
+                            String httpProbeAlias) {
         this.scenario = scenario;
         this.tlsAttackerConfigPath = tlsAttackerConfigPath;
         this.targetExecutionMetadata = targetExecutionMetadata == null
@@ -57,6 +68,7 @@ public class ScenarioExecutor {
                 : targetExecutionMetadata;
         this.mitmRuntimeConfig = mitmRuntimeConfig;
         this.byteReferences = byteReferences;
+        this.httpProbeAlias = httpProbeAlias;
     }
 
     /** Build the exact Java source used by execute(), without starting a TLS session. */
@@ -73,7 +85,9 @@ public class ScenarioExecutor {
                                "    TLSSession session = null;\n" +
                                "    try {\n" +
                                "      session = new TLSSession(\"" + javaString(this.tlsAttackerConfigPath) + "\", ScenarioExecutionContextHolder.currentOrEmpty(), ScenarioExecutionContextHolder.currentMitmConfig());\n" +
-                                      this.scenario + "\n" +
+                               this.scenario + "\n" +
+                               (httpProbeAlias == null ? "" :
+                                       "      session.appendHttpProbe(\"" + javaString(httpProbeAlias) + "\");\n") +
                                "      session.execute();\n" +
                                "    } finally {\n" +
                                "      if (session != null) {\n" +

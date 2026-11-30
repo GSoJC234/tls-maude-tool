@@ -96,6 +96,17 @@ public final class BatchScenarioGenerator {
                            int maxResults, Path eligibilityResultPath, boolean oneDeviation,
                            int maudeTimeoutSeconds, Integer maxNormalStepsPerStar,
                            Map<String, Integer> patternStepBounds) {
+        return generate(profilePath, deviationPath, scenarioPath, valueDomainPath,
+                outputDirectory, maudeExecutable, maxResults, eligibilityResultPath,
+                oneDeviation, maudeTimeoutSeconds, maxNormalStepsPerStar,
+                patternStepBounds, null);
+    }
+
+    public Result generate(Path profilePath, Path deviationPath, Path scenarioPath,
+                           Path valueDomainPath, Path outputDirectory, String maudeExecutable,
+                           int maxResults, Path eligibilityResultPath, boolean oneDeviation,
+                           int maudeTimeoutSeconds, Integer maxNormalStepsPerStar,
+                           Map<String, Integer> patternStepBounds, String httpProbeAlias) {
         if (maxResults <= 0) {
             throw new IllegalArgumentException("--max-results requires a positive integer");
         }
@@ -124,6 +135,10 @@ public final class BatchScenarioGenerator {
         TLSProfile target = profiles.getTarget();
         if (tester == null || target == null || tester.getTlsRole() == null) {
             throw new IllegalArgumentException("Batch generation requires tester and target TLS profiles");
+        }
+        if (httpProbeAlias != null && (httpProbeAlias.isBlank()
+                || tester.getTlsRole() != TLSRole.Client)) {
+            throw new IllegalArgumentException("HTTP probe requires a client tester and connection alias");
         }
         BehaviorDeviationSpecification template = deviationPath == null
                 ? new BehaviorDeviationSpecification()
@@ -181,6 +196,9 @@ public final class BatchScenarioGenerator {
         Map<String, Object> manifest = new LinkedHashMap<>();
         manifest.put("schema_version", 1);
         manifest.put("generation_mode", oneDeviation ? "one_deviation" : "cartesian");
+        if (httpProbeAlias != null) {
+            manifest.put("http_probe_alias", httpProbeAlias);
+        }
         if (oneDeviation) {
             manifest.put("pattern_bindings", patternBindings);
         }
@@ -266,7 +284,8 @@ public final class BatchScenarioGenerator {
                     String testId = invocationId + "-scen-" + scenIndex;
                     Path scen = invocationDirectory.resolve("scenario_" + scenIndex + ".tester_scenario");
                     Files.writeString(scen, distinct.get(scenIndex) + "\n", StandardCharsets.UTF_8);
-                    String javaSource = prepareJava(scen, profilePath, concreteDeviation, tester);
+                    String javaSource = prepareJava(scen, profilePath, concreteDeviation,
+                            tester, httpProbeAlias);
                     Path source = invocationDirectory.resolve("test_" + scenIndex).resolve("ScenarioTest.java");
                     Files.createDirectories(source.getParent());
                     Files.writeString(source, javaSource, StandardCharsets.UTF_8);
@@ -277,6 +296,9 @@ public final class BatchScenarioGenerator {
                     test.put("id", testId);
                     test.put("scen", scen.toString());
                     test.put("java_source", source.toString());
+                    if (httpProbeAlias != null) {
+                        test.put("java_source_sha256", hash(javaSource));
+                    }
                     test.put("fingerprint", fingerprint);
                     test.put("duplicate_of", first);
                     tests.add(test);
@@ -369,7 +391,8 @@ public final class BatchScenarioGenerator {
         return bindings;
     }
 
-    private String prepareJava(Path scen, Path profile, Path concreteDeviation, TLSProfile tester) {
+    private String prepareJava(Path scen, Path profile, Path concreteDeviation, TLSProfile tester,
+                               String httpProbeAlias) {
         String mode = tester.getTlsRole().name().toLowerCase();
         int port = tester.getPort() == null ? 4433 : tester.getPort();
         ScenarioRunner runner = new ScenarioRunner(scen, mode,
@@ -377,6 +400,9 @@ public final class BatchScenarioGenerator {
                 tester.getCaCertificatePath(), tester.getCertificatePath(), tester.getPrivateKeyPath(),
                 Path.of("resources/tls-attacker/default_config.xml").toAbsolutePath().normalize(),
                 scen.getParent(), profile, profile, concreteDeviation, null);
+        if (httpProbeAlias != null) {
+            runner.withHttpProbe(httpProbeAlias);
+        }
         return runner.prepareJavaTestCase();
     }
 

@@ -2,6 +2,9 @@ package mta.maude.module.renderer;
 
 import mta.maude.module.LifecycleSearchMode;
 import mta.user.common.ScenarioExpression;
+import mta.user.common.StateExpression;
+import mta.user.common.StepExpression;
+import mta.user.common.UserTerm;
 import mta.user.profile.TLSProfiles;
 import mta.user.scenario.ScenarioSpec;
 
@@ -33,15 +36,26 @@ public class ScenarioPropertyRenderer {
 
     public String renderEq(String opName, ScenarioSpec scenarioSpec, TLSProfiles profiles,
                            LifecycleSearchMode lifecycleMode) {
+        ScenarioExpression property = scenarioSpec.getCurrentScenarioProperty();
+        if (lifecycleMode == LifecycleSearchMode.RESUME_V3
+                || lifecycleMode == LifecycleSearchMode.RESUME_V3_AFTER_HRR) {
+            property = requireResumedHandshakeBeforeDeviation(
+                    property, lifecycleMode == LifecycleSearchMode.RESUME_V3_AFTER_HRR);
+        }
         return new ScenarioPropertyRenderer(new StepExpressionRenderer(
                 new ActionExpressionRenderer(),
                 new StateExpressionRenderer(
                         profiles.getTester().getTlsRole(), profiles.getTarget().getTlsRole()),
                 lifecycleMode.anyStepTerm()))
-                .renderEq(opName, scenarioSpec);
+                .renderEq(opName, scenarioSpec, property);
     }
 
     public String renderEq(String opName, ScenarioSpec scenarioSpec) {
+        return renderEq(opName, scenarioSpec, scenarioSpec.getCurrentScenarioProperty());
+    }
+
+    private String renderEq(String opName, ScenarioSpec scenarioSpec,
+                            ScenarioExpression property) {
         if (opName == null || opName.isBlank()) {
             throw new IllegalArgumentException("ScenarioProperty runtime op name must not be blank");
         }
@@ -69,7 +83,7 @@ public class ScenarioPropertyRenderer {
             }
         }
 
-        String runtimeValue = render(scenarioSpec.getCurrentScenarioProperty(), internalNames);
+        String runtimeValue = render(property, internalNames);
         if (scenarioSpec.getCurrentScenarioPropertyName() != null) {
             String namedPropertyOp = internalOpName(
                     "Property",
@@ -80,6 +94,47 @@ public class ScenarioPropertyRenderer {
         }
         definitions.add(renderDefinition(opName, "ScenarioProperty", runtimeValue));
         return definitions.toString();
+    }
+
+    /**
+     * A resume-mode Maude call may also find first-handshake outcomes because
+     * its normal step includes ordinary handshake rules. Require the selected
+     * deviation to occur after the guarded TLS 1.3 reconnect, so those outcomes
+     * cannot consume the call's limited result slots. The fixed initial-test
+     * template is the only caller that selects an implicit lifecycle mode.
+     */
+    private ScenarioExpression requireResumedHandshakeBeforeDeviation(
+            ScenarioExpression property, boolean afterHrr) {
+        List<ScenarioExpression> terms = new ArrayList<>();
+        collectSequenceTerms(property, terms);
+        if (terms.size() < 2
+                || !(terms.get(0) instanceof ScenarioExpression.Star)
+                || !(terms.get(1) instanceof ScenarioExpression.Step deviation)) {
+            throw new IllegalArgumentException(
+                    "TLS 1.3 resume search requires an initial anyStep* followed by a deviation step");
+        }
+        StateExpression.Atom secondHandshake = new StateExpression.Atom(
+                new UserTerm.Atom("tester"), "nthHandshake", new UserTerm.Atom("2"));
+        StepExpression guard = new StepExpression.State(secondHandshake);
+        if (afterHrr) {
+            // buildSecondClientHelloV3 is enabled at this client state after
+            // processing HRR. The subsequent P2 action still comes from the
+            // fixed template; this projection only selects its occurrence.
+            StateExpression.Atom readyForSecondHello = new StateExpression.Atom(
+                    new UserTerm.Atom("tester"), "clientState",
+                    new UserTerm.RawMaude("V3C-SEC-INIT"));
+            guard = new StepExpression.Binary(StepExpression.Operator.AND, guard,
+                    new StepExpression.State(readyForSecondHello));
+        }
+        StepExpression guardedDeviation = new StepExpression.Binary(
+                StepExpression.Operator.AND,
+                guard, deviation.expression());
+        terms.set(1, new ScenarioExpression.Step(guardedDeviation));
+        ScenarioExpression projected = terms.get(0);
+        for (int index = 1; index < terms.size(); index++) {
+            projected = new ScenarioExpression.Sequence(projected, terms.get(index));
+        }
+        return projected;
     }
 
     public String render(ScenarioSpec scenarioSpec) {

@@ -3,6 +3,7 @@ package mta.scenario.session;
 import de.rub.nds.tlsattacker.core.config.Config;
 import de.rub.nds.tlsattacker.core.config.delegate.CertificateDelegate;
 import de.rub.nds.tlsattacker.core.connection.AliasedConnection;
+import de.rub.nds.tlsattacker.core.connection.OutboundConnection;
 import de.rub.nds.tlsattacker.core.constants.*;
 import de.rub.nds.tlsattacker.core.constants.AlertDescription;
 import de.rub.nds.tlsattacker.core.constants.AlertLevel;
@@ -23,6 +24,8 @@ import de.rub.nds.tlsattacker.core.protocol.message.extension.keyshare.KeyShareE
 import de.rub.nds.tlsattacker.core.protocol.message.extension.psk.PskSet;
 import de.rub.nds.tlsattacker.core.record.Record;
 import de.rub.nds.tlsattacker.core.record.cipher.cryptohelper.KeySet;
+import de.rub.nds.tlsattacker.core.http.HttpMessage;
+import de.rub.nds.tlsattacker.core.http.HttpResponseMessage;
 import de.rub.nds.tlsattacker.core.state.SessionTicket;
 import de.rub.nds.tlsattacker.core.state.State;
 import de.rub.nds.tlsattacker.core.util.ProviderUtil;
@@ -31,7 +34,11 @@ import de.rub.nds.tlsattacker.core.workflow.WorkflowTrace;
 import de.rub.nds.tlsattacker.core.workflow.action.*;
 import de.rub.nds.tlsattacker.core.workflow.action.custom.*;
 import de.rub.nds.tlsattacker.core.workflow.action.custom.extension.*;
+import de.rub.nds.tlsattacker.core.workflow.factory.WorkflowConfigurationFactory;
+import de.rub.nds.tlsattacker.core.workflow.observation.ExecutionEventEmitter;
 import de.rub.nds.tlsattacker.core.workflow.observation.ExecutionEventWorkflowExecutor;
+import de.rub.nds.tlsattacker.core.layer.constant.StackConfiguration;
+import de.rub.nds.tcp.TcpStreamContainer;
 import de.rub.nds.protocol.crypto.ec.Point;
 import de.rub.nds.x509attacker.config.X509CertificateConfig;
 import de.rub.nds.x509attacker.constants.X509NamedCurve;
@@ -96,6 +103,9 @@ public class TLSSession implements Protocol {
     private final X509CertificateConfig mitmServerCertificateConfig;
     private boolean reifyServerCertificateClientHello = false;
     private final String ocspResponseFixtureDirectory;
+    private SendAction httpProbeRequest;
+    private ReceiveAction httpProbeResponse;
+    private String httpProbeAlias;
 
     public TLSSession(String configPath){
         this(configPath, TargetExecutionMetadata.empty());
@@ -206,7 +216,71 @@ public class TLSSession implements Protocol {
     }
 
     public void execute(){
-        executor.executeWorkflow();
+        try {
+            executor.executeWorkflow();
+        } finally {
+            reportHttpProbe();
+        }
+    }
+
+    /** A fixed effect probe, appended after the model-generated Scen without a BehaviorId. */
+    public void appendHttpProbe(String connectionAlias) {
+        if (connectionAlias == null || connectionAlias.isBlank() || httpProbeResponse != null) {
+            throw new IllegalArgumentException("HTTP probe requires one nonempty connection alias");
+        }
+        // ConnectAction builds each connection's stack at execution time. The probe needs
+        // HttpLayer above TLS so its HTTP request becomes encrypted application data.
+        config.setDefaultLayerConfiguration(StackConfiguration.HTTPS);
+        new WorkflowConfigurationFactory(config).appendHttpMessages(
+                new OutboundConnection(connectionAlias), trace);
+        List<TlsAction> actions = trace.getTlsActions();
+        httpProbeRequest = (SendAction) actions.get(actions.size() - 2);
+        httpProbeResponse = (ReceiveAction) actions.get(actions.size() - 1);
+        httpProbeAlias = connectionAlias;
+    }
+
+    private void reportHttpProbe() {
+        if (httpProbeResponse == null) {
+            return;
+        }
+        String statusLine = "";
+        String protocol = "";
+        boolean received = false;
+        List<HttpMessage> messages = httpProbeResponse.getReceivedHttpMessages();
+        if (messages != null) {
+            for (HttpMessage message : messages) {
+                if (message instanceof HttpResponseMessage response) {
+                    received = true;
+                    if (response.getResponseStatusCode() != null
+                            && response.getResponseStatusCode().getValue() != null) {
+                        statusLine = response.getResponseStatusCode().getValue();
+                    }
+                    if (response.getResponseProtocol() != null
+                            && response.getResponseProtocol().getValue() != null) {
+                        protocol = response.getResponseProtocol().getValue();
+                    }
+                    break;
+                }
+            }
+        }
+        boolean requestSent = httpRequestSentOnWire(httpProbeRequest);
+        ExecutionEventEmitter.emit("TESTER", "HTTP_PROBE_RESULT",
+                "connectionId", httpProbeAlias,
+                "requestSent", requestSent,
+                "responseReceived", received,
+                "responseProtocol", protocol,
+                "responseStatusLine", statusLine,
+                "exchangeObserved", requestSent && received && !statusLine.isBlank());
+    }
+
+    static boolean httpRequestSentOnWire(SendAction request) {
+        if (request == null || !request.isExecuted() || !request.executedAsPlanned()) {
+            return false;
+        }
+        List<TcpStreamContainer> sent = request.getSentTcpStreamContainers();
+        return sent != null && sent.stream().anyMatch(container -> container != null
+                && container.getData() != null && container.getData().getValue() != null
+                && container.getData().getValue().length > 0);
     }
 
     public void exit() {
@@ -298,6 +372,14 @@ public class TLSSession implements Protocol {
     /** Prepare the record state only for a model-selected P5 endpoint send. */
     public void prepareEndpointInjection(String alias, Variable version, Variable suite,
                                          int nonceCounter, boolean protectedRecord) {
+        prepareEndpointInjection(alias, version, suite, nonceCounter, protectedRecord,
+                Tls12MasterSecretSource.CURRENT);
+    }
+
+    /** A P5 TLS 1.2 secret override is explicit and independent of generic nonce generation. */
+    public void prepareEndpointInjection(String alias, Variable version, Variable suite,
+                                         int nonceCounter, boolean protectedRecord,
+                                         Tls12MasterSecretSource masterSecretSource) {
         if (version == null || version.getValue() == null || version.getValue().size() != 1
                 || !(version.getValue().get(0) instanceof ProtocolVersion protocolVersion)) {
             throw new IllegalArgumentException("P5 requires one protocol version");
@@ -309,8 +391,12 @@ public class TLSSession implements Protocol {
         if (nonceCounter < 0) {
             throw new IllegalArgumentException("P5 nonce counter must be nonnegative");
         }
+        if (masterSecretSource == null) {
+            throw new IllegalArgumentException("P5 master-secret source is required");
+        }
         trace.addTlsAction(new PrepareEndpointInjectionAction(
-                alias, protocolVersion, cipherSuite, nonceCounter, protectedRecord));
+                alias, protocolVersion, cipherSuite, nonceCounter, protectedRecord,
+                masterSecretSource));
     }
 
     @Override
