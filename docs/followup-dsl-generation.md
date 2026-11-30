@@ -66,8 +66,12 @@ the canonical rendering of the original block. The composer preserves every
 original modification, appends the new ones in order, and rejects duplicate
 or unknown original BehaviorIds. It records both condition versions, all
 modifications, the reviewed parent action index, and the parent DSL hashes in
-the branch manifest. The branch's `additional_deviation_count` still counts
-new `ordered_blocks`; `amended_original_behavior_count` reports amendments
-separately. The composer only checks DSL structure and provenance, not whether
-the reported first failure or the resulting TLS effect is scientifically
-valid.
+the branch manifest. Each new `ordered_blocks` entry declares `accounting` as
+`tester_deviation` for a tester-sent P1--P5 operation or
+`target_model_alignment` for target-side `noCheck`/`setF`. The branch's
+`additional_deviation_count` counts only tester-sent blocks and is bounded by
+`max_additional_deviations` (0--5). `target_model_alignment_count` and
+`additional_behavior_block_count` record target-side blocks and all new blocks,
+respectively; `amended_original_behavior_count` reports amendments separately.
+The composer only checks DSL structure and provenance, not whether the
+reported first failure or the resulting TLS effect is scientifically valid.
