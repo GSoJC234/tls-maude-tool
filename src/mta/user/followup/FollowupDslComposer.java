@@ -5,11 +5,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import mta.user.behavior.BehaviorDeviationSpecification;
 import mta.user.behavior.BehaviorSpec;
 import mta.user.behavior.BehaviorSpecLoader;
+import mta.user.behavior.BehaviorModificationSpec;
 import mta.user.common.ActionExpression;
 import mta.user.common.ScenarioExpression;
 import mta.user.common.StepExpression;
 import mta.user.exploitability.BehaviorDslRenderer;
 import mta.user.exploitability.ScenarioDslRenderer;
+import mta.user.profile.TLSProfileLoader;
 import mta.user.scenario.ScenarioSpec;
 import mta.user.scenario.ScenarioSpecLoader;
 
@@ -27,6 +29,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
@@ -59,14 +62,21 @@ public final class FollowupDslComposer {
         String failureEvidenceId = text(request, "first_failure_evidence_id");
         String mappingId = identifier(request, "mapping_id");
         int maxAdditional = request.path("max_additional_deviations").asInt(-1);
-        require(maxAdditional >= 1 && maxAdditional <= 5,
-                "max_additional_deviations must be between 1 and 5");
+        require(maxAdditional >= 0 && maxAdditional <= 5,
+                "max_additional_deviations must be between 0 and 5");
 
         Path inputDirectory = Path.of(text(request, "input_dir")).toAbsolutePath().normalize();
         Path registryPath = file(Path.of(text(request, "mapping_registry")));
         Path profilePath = file(inputDirectory.resolve(PROFILE));
         Path deviationPath = file(inputDirectory.resolve(DEVIATION));
         Path scenarioPath = file(inputDirectory.resolve(SCENARIO));
+        var targetProfile = new TLSProfileLoader().loadTLSProfiles(profilePath).getTarget();
+        require(targetProfile != null && targetProfile.getTlsRole() != null,
+                "Parent profile requires a target TLS role");
+        String targetNode = targetProfile.getTlsRole().name().toLowerCase(Locale.ROOT);
+        require(targetNode.equals("client") || targetNode.equals("server"),
+                "Parent target must be a client or server endpoint");
+        String testerNode = targetNode.equals("server") ? "client" : "server";
         List<Path> sourcePaths = new ArrayList<>(List.of(profilePath, deviationPath, scenarioPath));
         for (String name : VALUE_DOMAINS) {
             Path candidate = inputDirectory.resolve(name);
@@ -119,7 +129,8 @@ public final class FollowupDslComposer {
                     int occurrence = amendment.path("reviewed_parent_occurrence_action_index").asInt(-1);
                     require(occurrence >= 0,
                             "Original amendment requires reviewed_parent_occurrence_action_index");
-                    OriginalAmendment amended = amendOriginal(cumulative.get(index), amendment);
+                    OriginalAmendment amended = amendOriginal(cumulative.get(index), amendment,
+                            targetNode, testerNode);
                     cumulative.set(index, amended.behavior());
                     Map<String, Object> record = new LinkedHashMap<>();
                     record.put("behavior_id", behaviorId);
@@ -132,11 +143,27 @@ public final class FollowupDslComposer {
                     amendmentRecords.add(record);
                 }
                 JsonNode blocks = branch.path("ordered_blocks");
-                require(blocks.isArray() && !blocks.isEmpty() && blocks.size() <= maxAdditional,
-                        "Branch must add 1..max_additional_deviations ordered blocks");
+                require(blocks.isArray(), "ordered_blocks must be an array");
                 List<Map<String, String>> placementRecords = new ArrayList<>();
+                int testerDeviationCount = 0;
+                int targetAlignmentCount = 0;
                 for (JsonNode block : blocks) {
                     BehaviorSpec added = parseBlock(block);
+                    // A target-side D5 block explains the model's acceptance of the
+                    // observed input. It is not another message sent by the tester.
+                    String accounting = text(block, "accounting");
+                    require(accounting.equals("tester_deviation")
+                                    || accounting.equals("target_model_alignment"),
+                            "Block accounting must be tester_deviation or target_model_alignment");
+                    if (accounting.equals("tester_deviation")) {
+                        require(testerDeviation(added, testerNode, targetNode),
+                                "tester_deviation must be a tester-sent P1-P5 operation without noCheck/setF");
+                        testerDeviationCount++;
+                    } else {
+                        require(targetAlignment(added, targetNode),
+                                "target_model_alignment must be target-side noCheck/setF only");
+                        targetAlignmentCount++;
+                    }
                     String anchor = placementAnchor(block.path("placement"));
                     boolean before = block.path("placement").has("before");
                     require(cumulative.stream().noneMatch(item -> item.getBehaviorId()
@@ -149,8 +176,11 @@ public final class FollowupDslComposer {
                     placement.put("behavior_id", added.getBehaviorId());
                     placement.put("relative_to", anchor);
                     placement.put("position", before ? "before" : "after");
+                    placement.put("accounting", accounting);
                     placementRecords.add(placement);
                 }
+                require(testerDeviationCount <= maxAdditional,
+                        "Branch exceeds max_additional_deviations tester message blocks");
                 BehaviorDeviationSpecification cumulativeSpec = new BehaviorDeviationSpecification();
                 cumulative.forEach(cumulativeSpec::addBehaviorSpec);
                 String deviationText = behaviorRenderer.render(cumulativeSpec);
@@ -214,7 +244,9 @@ public final class FollowupDslComposer {
                 branchManifest.put("branch_id", branchId);
                 branchManifest.put("source", source);
                 branchManifest.put("mapping", mappingRef);
-                branchManifest.put("additional_deviation_count", blocks.size());
+                branchManifest.put("additional_deviation_count", testerDeviationCount);
+                branchManifest.put("target_model_alignment_count", targetAlignmentCount);
+                branchManifest.put("additional_behavior_block_count", blocks.size());
                 branchManifest.put("amended_original_behavior_count", amendmentRecords.size());
                 branchManifest.put("max_additional_deviations", maxAdditional);
                 branchManifest.put("ordered_behavior_ids", ids(cumulative));
@@ -348,12 +380,85 @@ public final class FollowupDslComposer {
         return parsed.get(0);
     }
 
+    private static boolean targetAlignment(BehaviorSpec block, String targetNode) {
+        return hasPositiveNode(block.getActionCondition(), targetNode)
+                && block.getModificationSpecs().stream().allMatch(modification ->
+                        modification instanceof BehaviorModificationSpec.NoCheck
+                                || modification instanceof BehaviorModificationSpec.SetFeature);
+    }
+
+    private static boolean testerDeviation(BehaviorSpec block, String testerNode,
+                                           String targetNode) {
+        List<BehaviorModificationSpec> modifications = block.getModificationSpecs();
+        if (hasPositiveNode(block.getActionCondition(), targetNode)
+                || modifications.stream().anyMatch(modification ->
+                        !(modification instanceof BehaviorModificationSpec.AddMessage
+                                || modification instanceof BehaviorModificationSpec.RemoveMessage
+                                || modification instanceof BehaviorModificationSpec.SetMessage
+                                || modification instanceof BehaviorModificationSpec.Skip
+                                || modification instanceof BehaviorModificationSpec.Inject))) {
+            return false;
+        }
+        String injectRule = testerNode.equals("client") ? "injectClient" : "injectServer";
+        boolean hasInject = modifications.stream().anyMatch(
+                modification -> modification instanceof BehaviorModificationSpec.Inject);
+        if (hasInject) {
+            return modifications.size() == 1
+                    && hasPositiveRuleLabel(block.getActionCondition(), injectRule);
+        }
+        return hasPositiveNode(block.getActionCondition(), testerNode)
+                && (hasPositiveAtom(block.getActionCondition(), "event", "send")
+                    || hasPositiveBuildRuleLabel(block.getActionCondition()));
+    }
+
+    private static boolean hasPositiveRuleLabel(ActionExpression condition, String label) {
+        return hasPositiveAtom(condition, "ruleLabel", label);
+    }
+
+    private static boolean hasPositiveBuildRuleLabel(ActionExpression condition) {
+        if (condition instanceof ActionExpression.Atom atom) {
+            return atom.field().equals("ruleLabel")
+                    && atom.value().source().startsWith("build");
+        }
+        if (condition instanceof ActionExpression.Binary binary
+                && binary.operator() == ActionExpression.Operator.AND) {
+            return hasPositiveBuildRuleLabel(binary.left())
+                    || hasPositiveBuildRuleLabel(binary.right());
+        }
+        return false;
+    }
+
+    private static boolean hasPositiveAtom(ActionExpression condition, String field, String value) {
+        if (condition instanceof ActionExpression.Atom atom) {
+            return atom.field().equals(field) && atom.value().source().equals(value);
+        }
+        if (condition instanceof ActionExpression.Binary binary
+                && binary.operator() == ActionExpression.Operator.AND) {
+            return hasPositiveAtom(binary.left(), field, value)
+                    || hasPositiveAtom(binary.right(), field, value);
+        }
+        return false;
+    }
+
+    private static boolean hasPositiveNode(ActionExpression condition, String targetNode) {
+        if (condition instanceof ActionExpression.Atom atom) {
+            return atom.field().equals("node") && atom.value().source().equals(targetNode);
+        }
+        if (condition instanceof ActionExpression.Binary binary
+                && binary.operator() == ActionExpression.Operator.AND) {
+            return hasPositiveNode(binary.left(), targetNode)
+                    || hasPositiveNode(binary.right(), targetNode);
+        }
+        return false;
+    }
+
     /**
      * Refines one reviewed occurrence of an initial deviation without replacing its
      * wire mutation. The parent DSL is kept in the branch manifest by hash, and
      * the appended mutations remain visible in the cumulative DSL and audit record.
      */
-    private OriginalAmendment amendOriginal(BehaviorSpec original, JsonNode amendment) {
+    private OriginalAmendment amendOriginal(BehaviorSpec original, JsonNode amendment,
+                                            String targetNode, String testerNode) {
         BehaviorDeviationSpecification one = new BehaviorDeviationSpecification();
         one.addBehaviorSpec(original);
         String rendered = behaviorRenderer.render(one);
@@ -366,8 +471,13 @@ public final class FollowupDslComposer {
                 "Original amendment expected_modifications differ from parent BehaviorId: "
                         + original.getBehaviorId());
         String replacementConditions = singleLine(amendment, "replacement_conditions");
-        String appendModifications = singleLine(amendment, "append_modifications");
-        String cumulativeModifications = originalModifications + " and " + appendModifications;
+        boolean hasAppend = amendment.has("append_modifications");
+        String appendModifications = hasAppend
+                ? singleLine(amendment, "append_modifications") : "";
+        require(hasAppend || !replacementConditions.equals(originalConditions),
+                "Original amendment must change conditions or append modifications");
+        String cumulativeModifications = hasAppend
+                ? originalModifications + " and " + appendModifications : originalModifications;
         String amendedText = rendered
                 .replace("    Conditions: " + originalConditions + System.lineSeparator(),
                         "    Conditions: " + replacementConditions + System.lineSeparator())
@@ -383,10 +493,22 @@ public final class FollowupDslComposer {
                 "Original amendment changed BehaviorId or parameter bindings");
         List<mta.user.behavior.BehaviorModificationSpec> sourceModifications =
                 original.getModificationSpecs();
-        require(amended.getModificationSpecs().size() > sourceModifications.size()
+        require(amended.getModificationSpecs().size() >= sourceModifications.size()
                         && amended.getModificationSpecs().subList(0, sourceModifications.size())
-                                .equals(sourceModifications),
+                                .equals(sourceModifications)
+                        && (hasAppend
+                            ? amended.getModificationSpecs().size() > sourceModifications.size()
+                            : amended.getModificationSpecs().size() == sourceModifications.size()),
                 "Original amendment must preserve all original modifications as a prefix");
+        List<BehaviorModificationSpec> appended = amended.getModificationSpecs()
+                .subList(sourceModifications.size(), amended.getModificationSpecs().size());
+        if (appended.stream().anyMatch(modification ->
+                modification instanceof BehaviorModificationSpec.NoCheck
+                        || modification instanceof BehaviorModificationSpec.SetFeature)) {
+            require(hasPositiveNode(amended.getActionCondition(), targetNode)
+                            && !hasPositiveNode(amended.getActionCondition(), testerNode),
+                    "Original amendment noCheck/setF requires an explicit target node");
+        }
         return new OriginalAmendment(amended, originalConditions, replacementConditions,
                 originalModifications, appendModifications, cumulativeModifications);
     }
