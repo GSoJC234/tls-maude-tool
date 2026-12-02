@@ -22,11 +22,10 @@ import java.util.Set;
 /** The fixed P1-P5 template has one selected behavior and one deviation step per search. */
 final class InitialPatternTemplate {
     private static final Map<String, String> PATTERNS = patterns();
-    // Runtime projection and the P5 record-preparation action have been
-    // exercised for these two kinds. Admit more kinds only with an executable
-    // Java and wire-level check; a sort-correct Maude term alone is insufficient.
+    // These kinds have an executable Java projection and wire-level check.
+    // A sort-correct Maude term alone is insufficient for admission here.
     private static final Set<String> EXECUTABLE_INJECTION_TYPES = Set.of(
-            "tls-12-finished", "tls-13-finished");
+            "tls-12-finished", "tls-13-finished", "tls-12-certificate-request");
 
     private InitialPatternTemplate() { }
 

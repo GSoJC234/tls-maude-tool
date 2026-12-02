@@ -2254,6 +2254,20 @@ public class TLSSession implements Protocol {
     }
 
     @Override
+    public void addClientCertificateTypeExtension(String alias, Variable extension_len,
+            Variable handshake_message, Variable certificate_type) {
+        addFixedTypeExtension(alias, extension_len, handshake_message,
+                ExtensionType.CLIENT_CERTIFICATE_TYPE, certificate_type.getValue());
+    }
+
+    @Override
+    public void addServerCertificateTypeExtension(String alias, Variable extension_len,
+            Variable handshake_message, Variable certificate_type) {
+        addFixedTypeExtension(alias, extension_len, handshake_message,
+                ExtensionType.SERVER_CERTIFICATE_TYPE, certificate_type.getValue());
+    }
+
+    @Override
     public void addSessionTicketExtension(String alias, Variable extension_len,
             Variable handshake_message) {
         addFixedTypeExtension(alias, extension_len, handshake_message,

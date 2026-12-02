@@ -65,6 +65,8 @@ final class BehaviorValueToMaudeConverter {
             "post-handshake-len",
             "renegotiation-info-len",
             "cks-len",
+            "client-certificate-type-len",
+            "server-certificate-type-len",
             "extensionLen",
             "certificate-request-context-len");
 
@@ -274,6 +276,8 @@ final class BehaviorValueToMaudeConverter {
             case "early-data", "post-handshake", "cks", "changeCipherSpec" ->
                     LoweredValue.wrapped(normalizeBoolean(fieldName, value));
             case "selected-identifier" -> LoweredValue.wrapped(normalizeNat(fieldName, value));
+            case "client-certificate-type", "server-certificate-type" ->
+                    LoweredValue.wrapped(normalizeNat(fieldName, value));
             case "newSessionTicketSize" ->
                     LoweredValue.wrapped(normalizeNat("newSessionTicketSize", value));
             case "keyUpdateRequest" -> LoweredValue.wrapped(normalizeKeyUpdateRequest(fieldName, value));
@@ -823,6 +827,10 @@ final class BehaviorValueToMaudeConverter {
         putField(fields, "renegotiationInfoLen", "renegotiation-info-len", "renegotiation-info-len");
         putField(fields, "cks", "cks");
         putField(fields, "cksLen", "cks-len", "cks-len");
+        putField(fields, "clientCertificateType", "client-certificate-type", "client-certificate-type");
+        putField(fields, "clientCertificateTypeLen", "client-certificate-type-len", "client-certificate-type-len");
+        putField(fields, "serverCertificateType", "server-certificate-type", "server-certificate-type");
+        putField(fields, "serverCertificateTypeLen", "server-certificate-type-len", "server-certificate-type-len");
         putField(fields, "extensionLen", "extensionLen", "extension-len");
         putField(fields, "certificateRequestContext", "certificate-request-context", "certificate-request-context");
         putField(fields, "certificateRequestContextLen", "certificate-request-context-len", "certificate-request-context-len");

@@ -181,6 +181,10 @@ public interface Protocol {
     void addPostHandshakeAuthExtension(String alias, Variable extension_len, Variable handshake_message);
     void addRenegotiationInfoExtension(String alias, Variable extension_len, Variable handshake_message);
     void addCKSExtension(String alias, Variable extension_len, Variable handshake_message);
+    void addClientCertificateTypeExtension(String alias, Variable extension_len,
+            Variable handshake_message, Variable certificate_type);
+    void addServerCertificateTypeExtension(String alias, Variable extension_len,
+            Variable handshake_message, Variable certificate_type);
     /** Adds an empty TLS 1.2 session_ticket acknowledgment. */
     void addSessionTicketExtension(String alias, Variable extension_len, Variable handshake_message);
     /** Adds the fixed-type ECH extension with caller-supplied body bytes. */

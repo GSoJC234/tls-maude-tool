@@ -79,7 +79,7 @@ function_name:
     | 'buildInvalidPaddingRSAClientKeyExchange' | 'changeVerifyData' | 'changeProtocolVersion' | 'encrypt' | 'decrypt' | 'generateRandom' | BYTES | 'close'
     | 'generateTicket' | 'generatePSK' | 'setUpPSK' | SET_TICKET_AGE_MILLIS | 'generateEmptyCertificate' | 'generateVerifyData'
     | 'prepareEndpointInjection'
-    | 'addRenegotiationInfoExtension' | 'addCKSExtension' | 'addSessionTicketExtension' | 'addECHExtension' | 'buildRetryConfigExtension' | BUILD_APPLICATION_DATA | ADD_OID_FILTERS_EXTENSION
+    | 'addRenegotiationInfoExtension' | 'addCKSExtension' | 'addClientCertificateTypeExtension' | 'addServerCertificateTypeExtension' | 'addSessionTicketExtension' | 'addECHExtension' | 'buildRetryConfigExtension' | BUILD_APPLICATION_DATA | ADD_OID_FILTERS_EXTENSION
     ;
 
 maude_constant_list:

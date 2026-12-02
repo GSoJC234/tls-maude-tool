@@ -11,8 +11,10 @@ each Maude call, so the five patterns are a union of bindings rather than a
 Cartesian product. The normal TLS profile and concrete values remain inputs.
 The concrete deviation for each call is restricted to the profile's tester
 sender role; the common source DSL still covers either endpoint. P5 currently
-admits `tls-12-finished` and `tls-13-finished`, which have been checked through
-Java compilation and encrypted wire output. Other P5 types fail before Maude
+admits `tls-12-finished`, `tls-13-finished`, and
+`tls-12-certificate-request`. The Finished kinds have been checked through
+Java compilation and encrypted wire output; TLS 1.2 CertificateRequest has
+been checked through Java compilation and wire output. Other P5 types fail before Maude
 or Java generation until their runtime projection and side effects are checked.
 The example `valuedomain-tls12.dsl` and `valuedomain-tls13.dsl` are exploratory
 seeds; the experiment uses profile-specific domains and records which
