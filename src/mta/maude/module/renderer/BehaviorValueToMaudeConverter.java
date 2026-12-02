@@ -64,6 +64,7 @@ final class BehaviorValueToMaudeConverter {
             "early-data-len",
             "post-handshake-len",
             "renegotiation-info-len",
+            "server-name-indication-len",
             "cks-len",
             "client-certificate-type-len",
             "server-certificate-type-len",
@@ -273,7 +274,8 @@ final class BehaviorValueToMaudeConverter {
                     LoweredValue.wrapped(normalizeSequence(fieldName, value, this::normalizeKeyShare));
             case "psk-key-exchange-mode" ->
                     LoweredValue.wrapped(normalizeSequence(fieldName, value, this::normalizePskKeyExchangeMode));
-            case "early-data", "post-handshake", "cks", "changeCipherSpec" ->
+            case "early-data", "post-handshake", "cks", "server-name-indication",
+                    "changeCipherSpec" ->
                     LoweredValue.wrapped(normalizeBoolean(fieldName, value));
             case "selected-identifier" -> LoweredValue.wrapped(normalizeNat(fieldName, value));
             case "client-certificate-type", "server-certificate-type" ->
@@ -825,6 +827,8 @@ final class BehaviorValueToMaudeConverter {
         putField(fields, "selectedIdentifier", "selected-identifier", "selected-identifier");
         putField(fields, "renegotiationInfo", "renegotiation-info", "renegotiation-info");
         putField(fields, "renegotiationInfoLen", "renegotiation-info-len", "renegotiation-info-len");
+        putField(fields, "serverNameIndication", "server-name-indication", "server-name-indication");
+        putField(fields, "serverNameIndicationLen", "server-name-indication-len", "server-name-indication-len");
         putField(fields, "cks", "cks");
         putField(fields, "cksLen", "cks-len", "cks-len");
         putField(fields, "clientCertificateType", "client-certificate-type", "client-certificate-type");

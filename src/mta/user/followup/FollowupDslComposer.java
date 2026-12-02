@@ -403,7 +403,15 @@ public final class FollowupDslComposer {
         boolean hasInject = modifications.stream().anyMatch(
                 modification -> modification instanceof BehaviorModificationSpec.Inject);
         if (hasInject) {
-            return modifications.size() == 1
+            // P5 may specify fields of the injected message in the same RHS.
+            // Injection must build the message first; subsequent P1-P3 edits
+            // apply to that record in their written order. The whole block
+            // remains one tester-sent deviation for N accounting.
+            return modifications.get(0) instanceof BehaviorModificationSpec.Inject
+                    && modifications.stream().skip(1).allMatch(modification ->
+                            modification instanceof BehaviorModificationSpec.AddMessage
+                                    || modification instanceof BehaviorModificationSpec.RemoveMessage
+                                    || modification instanceof BehaviorModificationSpec.SetMessage)
                     && hasPositiveRuleLabel(block.getActionCondition(), injectRule);
         }
         return hasPositiveNode(block.getActionCondition(), testerNode)
