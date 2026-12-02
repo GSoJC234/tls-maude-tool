@@ -266,7 +266,8 @@ public class Main {
                     + "[--value-domain valuedomain.dsl] [--maude executable] [--max-results count] "
                     + "[--eligibility-result TLS-Library-check.json] [--one-deviation true|false] "
                     + "[--maude-timeout-seconds count] [--max-normal-steps-per-star count] "
-                    + "[--pattern-step-bound P5=count] [--http-probe-alias connection-alias]");
+                    + "[--pattern-step-bound P5=count|P2@resume_v3=count] "
+                    + "[--http-probe-alias connection-alias]");
         }
         Path profile = Path.of(args[1]);
         Path deviation = "--no-deviation".equals(args[2]) ? null : Path.of(args[2]);
@@ -322,9 +323,9 @@ public class Main {
                 }
                 case "--pattern-step-bound" -> {
                     String[] parts = args[index + 1].split("=", 2);
-                    if (parts.length != 2 || !parts[0].matches("P[1-5]")) {
+                    if (parts.length != 2 || !parts[0].matches("P[1-5](?:(?:@)(?:baseline|resume_v3|resume_v3_after_hrr|resume_v2|full_reconnect|renegotiate_v2))?")) {
                         throw new IllegalArgumentException(
-                                "--pattern-step-bound requires P1=count through P5=count");
+                                "--pattern-step-bound requires P1=count or P1@lifecycle_mode=count");
                     }
                     int bound;
                     try {

@@ -124,7 +124,11 @@ public final class BatchScenarioGenerator {
                     + "and --max-normal-steps-per-star");
         }
         for (Map.Entry<String, Integer> override : patternStepBounds.entrySet()) {
-            if (!InitialPatternTemplate.emptyCoverage().containsKey(override.getKey())
+            String[] selector = override.getKey().split("@", -1);
+            boolean validMode = selector.length == 1 || (selector.length == 2
+                    && java.util.Arrays.stream(LifecycleSearchMode.values())
+                    .anyMatch(mode -> mode.manifestValue().equals(selector[1])));
+            if (!validMode || !InitialPatternTemplate.emptyCoverage().containsKey(selector[0])
                     || override.getValue() == null || override.getValue() <= 0) {
                 throw new IllegalArgumentException("Invalid pattern step bound: " + override);
             }
@@ -240,8 +244,9 @@ public final class BatchScenarioGenerator {
                 invocation.put("pattern", pattern);
                 invocation.put("behavior_id", behaviorId);
             }
-            Integer effectiveBound = pattern == null
-                    ? maxNormalStepsPerStar : patternStepBounds.getOrDefault(pattern, maxNormalStepsPerStar);
+            Integer effectiveBound = pattern == null ? maxNormalStepsPerStar
+                    : patternStepBounds.getOrDefault(pattern + "@" + search.mode().manifestValue(),
+                    patternStepBounds.getOrDefault(pattern, maxNormalStepsPerStar));
             invocation.put("max_normal_steps_per_star", effectiveBound);
             invocation.put("directory", invocationDirectory.toString());
             invocations.add(invocation);

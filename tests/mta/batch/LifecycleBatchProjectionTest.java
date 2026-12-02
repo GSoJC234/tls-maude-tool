@@ -25,13 +25,17 @@ public final class LifecycleBatchProjectionTest {
         BatchScenarioGenerator.Result result = new BatchScenarioGenerator().generate(
                 profile, fixed.resolve("deviation.dsl"), fixed.resolve("scenario.dsl"),
                 fixed.resolve("valuedomain-tls13.dsl"), temporary.resolve("generated"),
-                maude.toString(), 3, null, true, 10, 24);
+                maude.toString(), 3, null, true, 10, 24,
+                java.util.Map.of("P1@resume_v3", 30));
         JsonNode manifest = new ObjectMapper().readTree(result.manifestPath().toFile());
         if (result.bindingCount() != 5 || manifest.path("invocation_count").asInt() != 15
                 || !"baseline".equals(manifest.at("/invocations/0/lifecycle_mode").asText())
                 || !"resume_v3".equals(manifest.at("/invocations/1/lifecycle_mode").asText())
                 || !"resume_v3_after_hrr".equals(
-                        manifest.at("/invocations/2/lifecycle_mode").asText())) {
+                        manifest.at("/invocations/2/lifecycle_mode").asText())
+                || manifest.at("/invocations/0/max_normal_steps_per_star").asInt() != 24
+                || manifest.at("/invocations/1/max_normal_steps_per_star").asInt() != 30
+                || manifest.at("/invocations/2/max_normal_steps_per_star").asInt() != 24) {
             throw new AssertionError("Wrong lifecycle invocation plan: " + manifest);
         }
         Path firstModule = Path.of(manifest.at("/invocations/0/module").asText());

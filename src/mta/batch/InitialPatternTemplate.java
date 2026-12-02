@@ -25,7 +25,8 @@ final class InitialPatternTemplate {
     // These kinds have an executable Java projection and wire-level check.
     // A sort-correct Maude term alone is insufficient for admission here.
     private static final Set<String> EXECUTABLE_INJECTION_TYPES = Set.of(
-            "tls-12-finished", "tls-13-finished", "tls-12-certificate-request");
+            "tls-12-finished", "tls-13-finished", "tls-12-certificate-request",
+            "tls-12-client-hello");
 
     private InitialPatternTemplate() { }
 
