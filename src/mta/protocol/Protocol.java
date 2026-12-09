@@ -56,6 +56,8 @@ public interface Protocol {
     Variable generateRandom(Random random);
     /** Generates a 48-byte TLS RSA premaster secret; ZERO_NONCE requests 48 zero bytes. */
     Variable generatePreMasterSecret(Variable protocolVersion, Random nonce);
+    /** Uses the already materialized value of a model nonce term. */
+    Variable generatePreMasterSecret(Variable protocolVersion, Variable nonce);
     Variable earlyDataPayload();
     /** Generates a NewSessionTicket with the 32-byte default identity size. */
     Variable generateTicket(Variable nonce);

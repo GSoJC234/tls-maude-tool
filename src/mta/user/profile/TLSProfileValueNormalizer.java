@@ -42,6 +42,8 @@ public final class TLSProfileValueNormalizer {
             "CertificateSignatureAlgorithm",
             "CACertificateSignatureAlgorithm");
 
+    private static final String CERTIFICATE_CHAIN_SIGNATURES = "CertificateChainSignatureAlgorithms";
+
     private static final Set<String> PATH_FIELDS = Set.of(
             "CACertificatePath",
             "CertificatePath",
@@ -330,6 +332,10 @@ public final class TLSProfileValueNormalizer {
         }
         if (CERTIFICATE_SIGNATURE_FIELDS.contains(fieldName)) {
             return normalizeScalar(fieldName, values,
+                    TLSProfileValueNormalizer::normalizeCertificateSignatureAlgorithm);
+        }
+        if (CERTIFICATE_CHAIN_SIGNATURES.equals(fieldName)) {
+            return normalizeEach(fieldName, values,
                     TLSProfileValueNormalizer::normalizeCertificateSignatureAlgorithm);
         }
         if ("resume".equals(fieldName)) {

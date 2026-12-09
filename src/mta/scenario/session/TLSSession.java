@@ -68,9 +68,12 @@ import mta.scenario.ScenarioExecutionContextHolder;
 import mta.scenario.variable.*;
 
 import java.io.File;
+import java.io.ByteArrayInputStream;
 import java.io.FileReader;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.math.BigInteger;
 import java.security.PrivateKey;
 import java.security.NoSuchAlgorithmException;
@@ -456,15 +459,46 @@ public class TLSSession implements Protocol {
     @Override
     public Variable getCertificate(String pemFilePath) {
         List<CertificateEntry> container = new ArrayList<>();
-        try{
-            PemReader pemReader = new PemReader(new FileReader(pemFilePath));
-            byte[] derBytes = pemReader.readPemObject().getContent();
-            CertificateEntry entry = new CertificateEntry(derBytes);
-            container.add(entry);
-        } catch (Exception E){
+        try (PemReader pemReader = new PemReader(new FileReader(pemFilePath))) {
+            PemObject pemObject;
+            while ((pemObject = pemReader.readPemObject()) != null) {
+                if (!"CERTIFICATE".equalsIgnoreCase(pemObject.getType())) {
+                    throw new IllegalArgumentException("Expected only CERTIFICATE PEM blocks: " + pemFilePath);
+                }
+                container.add(new CertificateEntry(pemObject.getContent()));
+            }
+            if (container.isEmpty()) {
+                throw new IllegalArgumentException("No certificate in PEM file: " + pemFilePath);
+            }
+        } catch (Exception E) {
             return null;
         }
         return new CertificateVariable(container);
+    }
+
+    /** Read every PEM certificate supplied by a concrete P3 byte binding. */
+    private Variable getCertificateFromBytes(Variable pemBytes) {
+        if (pemBytes == null || pemBytes.getValue().size() != 1
+                || !(pemBytes.getValue().get(0) instanceof byte[] bytes)) {
+            throw new IllegalArgumentException("Certificate chain override requires one PEM byte array");
+        }
+        List<CertificateEntry> entries = new ArrayList<>();
+        try (PemReader reader = new PemReader(new InputStreamReader(
+                new ByteArrayInputStream(bytes), StandardCharsets.US_ASCII))) {
+            PemObject object;
+            while ((object = reader.readPemObject()) != null) {
+                if (!"CERTIFICATE".equalsIgnoreCase(object.getType())) {
+                    throw new IllegalArgumentException("Certificate chain override contains a non-certificate PEM block");
+                }
+                entries.add(new CertificateEntry(object.getContent()));
+            }
+        } catch (IOException error) {
+            throw new IllegalArgumentException("Cannot read certificate chain override", error);
+        }
+        if (entries.isEmpty()) {
+            throw new IllegalArgumentException("Certificate chain override contains no PEM certificates");
+        }
+        return new CertificateVariable(entries);
     }
 
     @Override
@@ -554,6 +588,38 @@ public class TLSSession implements Protocol {
         List<byte[]> container = new ArrayList<>();
         container.add(materializePreMasterSecret(version, nonce));
         return new ConstantVariable<>(container);
+    }
+
+    @Override
+    public Variable generatePreMasterSecret(Variable protocolVersion, Variable nonce) {
+        if (protocolVersion == null || protocolVersion.getValue() == null
+                || protocolVersion.getValue().isEmpty()
+                || !(protocolVersion.getValue().get(0) instanceof ProtocolVersion version)
+                || nonce == null || nonce.getValue() == null || nonce.getValue().isEmpty()
+                || !(nonce.getValue().get(0) instanceof byte[] nonceBytes)
+                || nonceBytes.length == 0) {
+            throw new IllegalArgumentException("A TLS version and materialized nonce are required");
+        }
+        byte[] preMasterSecret = new byte[48];
+        boolean zeroNonce = true;
+        for (byte value : nonceBytes) {
+            zeroNonce &= value == 0;
+        }
+        if (!zeroNonce) {
+            byte[] versionBytes = version.getValue();
+            if (versionBytes.length != 2) {
+                throw new IllegalArgumentException("TLS protocol version must be two bytes");
+            }
+            System.arraycopy(versionBytes, 0, preMasterSecret, 0, 2);
+            try {
+                byte[] expanded = java.security.MessageDigest.getInstance("SHA-512")
+                        .digest(nonceBytes);
+                System.arraycopy(expanded, 0, preMasterSecret, 2, 46);
+            } catch (NoSuchAlgorithmException error) {
+                throw new IllegalStateException("SHA-512 is required for nonce expansion", error);
+            }
+        }
+        return new ConstantVariable<>(java.util.List.of(preMasterSecret));
     }
 
     static byte[] materializePreMasterSecret(ProtocolVersion version, Random nonce) {
@@ -1192,6 +1258,9 @@ public class TLSSession implements Protocol {
 
     @Override
     public Variable getCertificate(Variable msg){
+        if (!(msg instanceof MessageVariable)) {
+            return getCertificateFromBytes(msg);
+        }
         MessageVariable messageVariable = (MessageVariable) msg;
         List<CertificateEntry> container = new ArrayList<>();
         FieldAction action = new FieldAction<CertificateEntry>(container,

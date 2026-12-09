@@ -217,15 +217,29 @@ public class TlsConfigurationRenderer {
         requireCertificateField(profile.getCertificateSignatureAlgorithm(),
                 "CertificateSignatureAlgorithm", profileName);
 
-        items.add("icertificates(" + tid + ", makeCertificate("
-                + tid
-                + ", "
-                + profile.getCertificateType()
-                + ", "
-                + renderTerm(profile.getCertificateSignatureAlgorithm(), profileName, profiles)
-                + ", "
-                + profile.getCaCertificateType()
-                + "))");
+        List<UserTerm> chainSignatures = profile.getRawFields().get("CertificateChainSignatureAlgorithms");
+        if (chainSignatures == null) {
+            chainSignatures = List.of(profile.getCertificateSignatureAlgorithm());
+        } else {
+            chainSignatures = TLSProfileValueNormalizer.toMaudeTerms(
+                    "CertificateChainSignatureAlgorithms", chainSignatures);
+            if (chainSignatures.isEmpty()) {
+                throw new IllegalArgumentException("TLSProfiles " + profileName
+                        + " CertificateChainSignatureAlgorithms must contain a leaf algorithm");
+            }
+        }
+        // The configured certificate list keeps the wire order: leaf first,
+        // followed by intermediates. The existing model checks every list
+        // element for disallowed MD5/SHA-1 signatures.
+        StringJoiner certificateList = new StringJoiner(" ");
+        for (int index = 0; index < chainSignatures.size(); index++) {
+            String publicKeyType = index == 0
+                    ? profile.getCertificateType() : profile.getCaCertificateType();
+            certificateList.add("makeCertificate(" + tid + ", " + publicKeyType
+                    + ", " + renderTerm(chainSignatures.get(index), profileName, profiles)
+                    + ", " + profile.getCaCertificateType() + ")");
+        }
+        items.add("icertificates(" + tid + ", " + certificateList + ")");
         items.add("ipublicKeys(" + tid + ", makePubKey(CA, " + profile.getCaCertificateType() + "))");
         items.add("iprivateKeys(" + tid + ", makePrvKey(" + tid + ", " + profile.getPrivateKeyType() + "))");
     }
