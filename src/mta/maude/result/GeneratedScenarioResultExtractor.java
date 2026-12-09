@@ -102,6 +102,12 @@ public class GeneratedScenarioResultExtractor {
             }
 
             String sort = matcher.group(1).trim();
+            // Maude prints a bracketed kind when a nonempty scenario list has
+            // no unique most-specific sort. Its term still has the same list
+            // representation and is validated below before any Java is emitted.
+            if (sort.startsWith("[") && sort.endsWith("]")) {
+                sort = sort.substring(1, sort.length() - 1);
+            }
             StringBuilder term = new StringBuilder(matcher.group(2));
             for (int termLine = index + 1; termLine < lines.length; termLine++) {
                 String line = lines[termLine];
@@ -129,7 +135,13 @@ public class GeneratedScenarioResultExtractor {
         List<String> scenarios = new ArrayList<>();
         while (!remaining.isEmpty()) {
             if (!remaining.startsWith("(")) {
-                throw new IllegalArgumentException("Unexpected PreList{Scen} suffix: " + remaining);
+                // Maude omits parentheses around a single-statement Scen in
+                // a PreList. Keep it as its own list element; the remaining
+                // elements retain their printed order and are parsed below.
+                int end = findSingleStatementEnd(remaining, 0);
+                scenarios.add(remaining.substring(0, end).trim());
+                remaining = remaining.substring(end).trim();
+                continue;
             }
             int closing = findMatching(remaining, 0, '(', ')');
             String item = remaining.substring(1, closing).trim();
