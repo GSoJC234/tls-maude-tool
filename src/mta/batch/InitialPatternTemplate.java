@@ -26,7 +26,7 @@ final class InitialPatternTemplate {
     // A sort-correct Maude term alone is insufficient for admission here.
     private static final Set<String> EXECUTABLE_INJECTION_TYPES = Set.of(
             "tls-12-finished", "tls-13-finished", "tls-12-certificate-request",
-            "tls-12-client-hello");
+            "tls-12-client-hello", "tls-12-certificate-verify");
 
     private InitialPatternTemplate() { }
 
