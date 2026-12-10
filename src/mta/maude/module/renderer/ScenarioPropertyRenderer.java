@@ -38,8 +38,9 @@ public class ScenarioPropertyRenderer {
                            LifecycleSearchMode lifecycleMode) {
         ScenarioExpression property = scenarioSpec.getCurrentScenarioProperty();
         if (lifecycleMode == LifecycleSearchMode.RESUME_V3
-                || lifecycleMode == LifecycleSearchMode.RESUME_V3_AFTER_HRR) {
-            property = requireResumedHandshakeBeforeDeviation(
+                || lifecycleMode == LifecycleSearchMode.RESUME_V3_AFTER_HRR
+                || lifecycleMode == LifecycleSearchMode.RENEGOTIATE_V2) {
+            property = requireSecondHandshakeBeforeDeviation(
                     property, lifecycleMode == LifecycleSearchMode.RESUME_V3_AFTER_HRR);
         }
         return new ScenarioPropertyRenderer(new StepExpressionRenderer(
@@ -97,13 +98,13 @@ public class ScenarioPropertyRenderer {
     }
 
     /**
-     * A resume-mode Maude call may also find first-handshake outcomes because
+     * A lifecycle-mode Maude call may also find first-handshake outcomes because
      * its normal step includes ordinary handshake rules. Require the selected
-     * deviation to occur after the guarded TLS 1.3 reconnect, so those outcomes
+     * deviation to occur after the guarded reconnect or renegotiation, so those outcomes
      * cannot consume the call's limited result slots. The fixed initial-test
      * template is the only caller that selects an implicit lifecycle mode.
      */
-    private ScenarioExpression requireResumedHandshakeBeforeDeviation(
+    private ScenarioExpression requireSecondHandshakeBeforeDeviation(
             ScenarioExpression property, boolean afterHrr) {
         List<ScenarioExpression> terms = new ArrayList<>();
         collectSequenceTerms(property, terms);
@@ -111,7 +112,7 @@ public class ScenarioPropertyRenderer {
                 || !(terms.get(0) instanceof ScenarioExpression.Star)
                 || !(terms.get(1) instanceof ScenarioExpression.Step deviation)) {
             throw new IllegalArgumentException(
-                    "TLS 1.3 resume search requires an initial anyStep* followed by a deviation step");
+                    "Second-handshake search requires an initial anyStep* followed by a deviation step");
         }
         StateExpression.Atom secondHandshake = new StateExpression.Atom(
                 new UserTerm.Atom("tester"), "nthHandshake", new UserTerm.Atom("2"));

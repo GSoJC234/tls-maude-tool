@@ -351,7 +351,7 @@ public final class TLSProfileValueNormalizer {
             case "ECPointFormats" -> normalizeEach(fieldName, values, TLSProfileValueNormalizer::normalizeEcPointFormat);
             case "ClientCertificateTypes" ->
                     normalizeEach(fieldName, values, TLSProfileValueNormalizer::normalizeCertificateType);
-            case "ClientCertificateAlgos", "SignatureAlgorithms" ->
+            case "ClientCertificateAlgos", "SignatureAlgorithms", "SignatureAlgorithmsCert" ->
                     normalizeEach(fieldName, values, TLSProfileValueNormalizer::normalizeSignatureScheme);
             case "SupportedVersions" -> normalizeEach(fieldName, values, TLSProfileValueNormalizer::normalizeProtocolVersion);
             case "SupportedGroups", "KeyShares" ->

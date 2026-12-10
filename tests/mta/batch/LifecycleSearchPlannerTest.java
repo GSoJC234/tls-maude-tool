@@ -88,6 +88,13 @@ public final class LifecycleSearchPlannerTest {
                         "Version: TLS12\n    renegotiation: true"));
         assertModes(LifecycleSearchPlanner.modes(renegotiation, fixed, true),
                 LifecycleSearchMode.BASELINE, LifecycleSearchMode.RENEGOTIATE_V2);
+        String renegotiated = new ScenarioPropertyRenderer().renderEq(
+                "scenarioProperty", fixed, renegotiation, LifecycleSearchMode.RENEGOTIATE_V2);
+        if (!renegotiated.contains("anyStepWithLifecycle(renegotiateV2Lifecycle)")
+                || !renegotiated.contains("@nthHandshake = av[2] and")) {
+            throw new AssertionError("Renegotiation search did not select the second handshake: "
+                    + renegotiated);
+        }
     }
 
     private static void assertModes(List<LifecycleSearchMode> actual,

@@ -261,6 +261,7 @@ public class TlsConfigurationRenderer {
             case "ClientCertificateAlgos" -> "icertificateAlgos";
             case "SupportedVersions" -> "isupported-versions";
             case "SignatureAlgorithms" -> "isignature-algorithms";
+            case "SignatureAlgorithmsCert" -> "isignature-algorithms-cert";
             case "SupportedGroups" -> "isupported-groups";
             case "PSKKeyExchangeModes", "PskKeyExchangeModes" -> "ipsk-key-exchange-modes";
             case "KeyShares" -> "ikey-shares";
