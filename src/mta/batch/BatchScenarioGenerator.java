@@ -46,6 +46,10 @@ import java.util.regex.Pattern;
 /** One Maude invocation per concrete value-domain binding. No target is started here. */
 public final class BatchScenarioGenerator {
     private static final Pattern BYTE_REFERENCE = Pattern.compile("(invalidByteRef|byteRef)\\(([0-9]+)\\)");
+    // Build provenance is not part of the generated Java test. Removing only this
+    // field preserves the existing fingerprint for every preexisting profile byte.
+    private static final Pattern DOCKERFILE_PATH_LINE = Pattern.compile(
+            "(?m)^[ \\t]*DockerfilePath[ \\t]*:[^\\r\\n]*(?:\\r\\n|\\n|\\r|$)");
     private final UserScenarioModuleBuilder builder = new UserScenarioModuleBuilder();
     private final GeneratedTestModuleRenderer renderer = new GeneratedTestModuleRenderer();
     private final GeneratedScenarioResultExtractor extractor = new GeneratedScenarioResultExtractor();
@@ -159,7 +163,9 @@ public final class BatchScenarioGenerator {
         }
         List<LifecycleSearchMode> lifecycleModes = LifecycleSearchPlanner.modes(
                 profiles, scenario, oneDeviation);
-        String profileHash = hash(read(profilePath));
+        String profileSource = read(profilePath);
+        String profileHash = hash(profileSource);
+        String fingerprintProfileHash = hash(DOCKERFILE_PATH_LINE.matcher(profileSource).replaceAll(""));
         ProfileEligibility eligibility = readEligibility(eligibilityResultPath, profileHash);
         if (!"unsupported".equals(eligibility.status()) && lifecycleModes.size() > 1
                 && maxNormalStepsPerStar == null) {
@@ -294,7 +300,7 @@ public final class BatchScenarioGenerator {
                     Path source = invocationDirectory.resolve("test_" + scenIndex).resolve("ScenarioTest.java");
                     Files.createDirectories(source.getParent());
                     Files.writeString(source, javaSource, StandardCharsets.UTF_8);
-                    String fingerprint = fingerprint(javaSource, profileHash,
+                    String fingerprint = fingerprint(javaSource, fingerprintProfileHash,
                             distinct.get(scenIndex), spec.getByteReferences());
                     String first = firstTestByFingerprint.putIfAbsent(fingerprint, testId);
                     Map<String, Object> test = new LinkedHashMap<>();

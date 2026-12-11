@@ -12,10 +12,11 @@ import java.util.Set;
 
 public class TLSProfileBuildingVisitor extends TLSProfileBaseVisitor<Object> {
 
-    private static final Set<String> TARGET_LIBRARY_FIELDS = Set.of(
+    private static final Set<String> TARGET_ONLY_FIELDS = Set.of(
             "LibraryName",
             "LibraryVersion",
-            "LibraryPath");
+            "LibraryPath",
+            "DockerfilePath");
     private static final Set<String> REQUIRED_CERTIFICATE_FIELDS = Set.of(
             "CACertificateType",
             "CertificateType",
@@ -56,6 +57,12 @@ public class TLSProfileBuildingVisitor extends TLSProfileBaseVisitor<Object> {
         if (values.stream().anyMatch(ByteValueSyntax::containsInvalidByteValue)) {
             throw new IllegalArgumentException("TLSProfile " + fieldName
                     + " supports byte(...) but not invalidByte(...)");
+        }
+        if ("DockerfilePath".equals(fieldName)
+                && (values.size() != 1
+                    || !(values.get(0) instanceof UserTerm.StringLiteral path)
+                    || path.value().isBlank())) {
+            throw new IllegalArgumentException("TLSProfiles DockerfilePath expects one nonempty quoted path");
         }
         TLSProfileValueNormalizer.validate(fieldName, values);
         profile.putRawField(fieldName, values);
@@ -111,10 +118,10 @@ public class TLSProfileBuildingVisitor extends TLSProfileBaseVisitor<Object> {
             throw new IllegalArgumentException("TLSProfiles target block must have TestRole: Target");
         }
         if (TLSProfiles.TESTER.equals(profileName)) {
-            for (String fieldName : TARGET_LIBRARY_FIELDS) {
+            for (String fieldName : TARGET_ONLY_FIELDS) {
                 if (rawFields.containsKey(fieldName)) {
                     throw new IllegalArgumentException("TLSProfiles tester profile must not define "
-                            + fieldName + "; library metadata belongs to target");
+                            + fieldName + "; target metadata belongs to target");
                 }
             }
         }
