@@ -21,7 +21,7 @@ mvn -o -f "$TLS_ATTACKER_DIR/pom.xml" -pl TLS-Core -am \
 cp "$UTILS_JAR" "$BUILD_DIR/deps/"
 cp "$TRANSPORT_JAR" "$BUILD_DIR/deps/"
 cp "$TLS_CORE_JAR" "$BUILD_DIR/deps/"
-rg --files "$TOOL_DIR/src" -g '*.java' > "$BUILD_DIR/sources.list"
+find "$TOOL_DIR/src" -type f -name '*.java' | LC_ALL=C sort > "$BUILD_DIR/sources.list"
 
 javac -proc:none \
   -cp "$TOOL_DIR/jar/*:$BUILD_DIR/deps/*" \
